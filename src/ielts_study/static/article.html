@@ -23,6 +23,7 @@
     </div>
     <div class="lang-notice" id="langNotice" hidden></div>
     <article class="article-body" id="body"></article>
+    <section class="quiz" id="quiz" hidden aria-labelledby="quizTitle"></section>
   </main>
 </div>
 <div class="pop" id="pop"></div>
@@ -45,7 +46,8 @@ function render() {
     const layered = zhOn && interlinearFor(c, data.translator);
     return `<span class="sent-en${layered ? " interlinear" : ""}">${layered ? renderInterlinear(c.text, marks, c.gl, c.seg) : renderMarked(c.text, marks)}</span>`;
   };
-  body.innerHTML = paragraphs.filter(Boolean).map(sents => `<div class="para">${sents.map(c => `
+  body.classList.toggle("labelled", quizLabels());
+  body.innerHTML = paragraphs.filter(Boolean).map(sents => `<div class="para" id="p${sents[0].p}" data-label="${paraLetter(sents[0].p)}">${sents.map(c => `
     <span class="sent" id="s${c.i}" data-i="${c.i}">${enHtml(c)}` +
       `<button type="button" class="sent-tr" data-tr="${c.i}" title="看这一句的中文">译</button>` + sentenceButton(c.text, c.i) +
       // one Chinese line only: when the phrases already carry their Chinese, skip the whole-sentence translation
@@ -125,6 +127,149 @@ async function retranslate() {
 }
 $("#retranslate").onclick = retranslate;
 
+// ---------- 阅读题: IELTS question types, marked on the server
+let quiz = null;            // {groups, attempt, builtIn, hasApi}
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+const paraLetter = p => String.fromCharCode(65 + p);
+const quizLabels = () => !!(quiz && quiz.groups.some(g => g.type === "headings" || g.type === "matching"));
+const QUIZ_HELP = {
+  tfng: "判断下列说法是否符合文章内容：TRUE 表示一致，FALSE 表示与文章矛盾，NOT GIVEN 表示文章没有提到。",
+  headings: "为每一段选出最合适的标题。标题比段落多，有些用不上。",
+  matching: "下列信息分别出现在哪一段？同一段可以选不止一次。",
+  choice: "选出正确的答案。",
+};
+const completionHelp = limit => limit === 1 ? "用文章里的原词填空，每空只填一个词。" : `用文章里的原词填空，每空不超过 ${limit} 个词。`;
+const QUIZ_TYPE = { tfng: "判断题", headings: "段落标题", matching: "段落信息", completion: "填空题", choice: "选择题" };
+
+function paragraphCount() { return new Set(cues.map(c => c.p)).size; }
+
+function quizItemHtml(g, item, answers, result) {
+  const n = item.n, given = answers[n] ?? "";
+  const name = `q${n}`;
+  let field = "";
+  if (g.type === "tfng") {
+    field = `<span class="quiz-choices">${["TRUE", "FALSE", "NOT GIVEN"].map(v =>
+      `<label class="quiz-pill"><input type="radio" name="${name}" value="${v}"${given === v ? " checked" : ""}><span>${v}</span></label>`).join("")}</span>`;
+  } else if (g.type === "choice") {
+    field = `<span class="quiz-options">${item.options.map((o, i) =>
+      `<label class="quiz-option"><input type="radio" name="${name}" value="${i}"${String(given) === String(i) ? " checked" : ""}><b>${paraLetter(i)}</b><span>${esc(o)}</span></label>`).join("")}</span>`;
+  } else if (g.type === "headings") {
+    field = `<select name="${name}" aria-label="段落 ${paraLetter(item.p)} 的标题"><option value="">选择标题</option>${g.headings.map((h, i) =>
+      `<option value="${i}"${String(given) === String(i) ? " selected" : ""}>${ROMAN[i] || i + 1}</option>`).join("")}</select>`;
+  } else if (g.type === "matching") {
+    field = `<select name="${name}" aria-label="问题 ${n} 的段落"><option value="">段落</option>${Array.from({ length: paragraphCount() }, (_, i) =>
+      `<option value="${i}"${String(given) === String(i) ? " selected" : ""}>${paraLetter(i)}</option>`).join("")}</select>`;
+  }
+  let text;
+  if (g.type === "completion") {
+    const [before, after = ""] = item.q.split("____");
+    text = `${esc(before)}<input type="text" name="${name}" value="${esc(given)}" autocomplete="off" spellcheck="false" aria-label="问题 ${n} 的答案">${esc(after)}`;
+  } else if (g.type === "headings") {
+    text = `<b>段落 ${paraLetter(item.p)}</b>`;
+  } else {
+    text = esc(item.q);
+  }
+  let mark = "";
+  if (result) {
+    const where = result.p !== undefined ? `data-go-para="${result.p}"` : Number.isInteger(result.s) ? `data-go-sent="${result.s}"` : "";
+    mark = `<span class="quiz-mark">${result.right ? "✓" : `✗ 正确答案：<b>${esc(result.answer)}</b>`}${where ? ` <button type="button" class="link-btn" ${where}>看原文</button>` : ""}</span>`;
+  }
+  const field_first = g.type === "headings" || g.type === "matching";
+  return `<li class="quiz-item${result ? (result.right ? " right" : " wrong") : ""}" value="${n}">
+    ${field_first ? `<span class="quiz-q">${text} ${field}</span>` : `<span class="quiz-q">${text}</span>${field}`}${mark}</li>`;
+}
+
+function renderQuiz() {
+  const box = $("#quiz");
+  if (!quiz) { box.hidden = true; return; }
+  box.hidden = false;
+  const attempt = quiz.attempt, answers = (attempt && attempt.answers) || {};
+  const results = attempt ? Object.fromEntries(attempt.results.map(r => [r.n, r])) : {};
+  if (!quiz.groups.length) {
+    box.innerHTML = `<h2 id="quizTitle">阅读练习</h2>` + (quiz.hasApi
+      ? `<p class="muted">这篇文章还没有题目。可以用 API 按雅思题型出一套（判断、段落信息、填空、选择，约 13 题），会按服务商价格计费。</p>
+         <button type="button" class="btn primary" id="makeQuiz">用 API 出题</button>`
+      : `<p class="muted">这篇文章还没有题目。<a href="/settings/services#translation">在设置里配置 API</a> 后，可以按雅思题型为它出题。</p>`);
+    return;
+  }
+  const count = quiz.groups.reduce((n, g) => n + g.items.length, 0);
+  const score = attempt ? `<div class="quiz-score"><b>答对 ${attempt.right} / ${attempt.total}</b>${attempt.band ? `<span>按 40 题换算，粗略相当于雅思阅读 ${attempt.band} 分（只做参考）</span>` : ""}</div>` : "";
+  box.innerHTML = `<h2 id="quizTitle">阅读练习 <span class="muted">${count} 题${quiz.builtIn ? "" : " · AI 出题"}</span></h2>
+    ${score}
+    <form id="quizForm" autocomplete="off">
+    ${quiz.groups.map(g => `<fieldset class="quiz-group">
+      <legend>${QUIZ_TYPE[g.type]}</legend>
+      <p class="quiz-help">${g.type === "completion" ? completionHelp(g.limit) : QUIZ_HELP[g.type]}</p>
+      ${g.type === "headings" ? `<ol class="quiz-headings">${g.headings.map((h, i) => `<li><b>${ROMAN[i] || i + 1}</b> ${esc(h)}</li>`).join("")}</ol>` : ""}
+      <ol class="quiz-items">${g.items.map(item => quizItemHtml(g, item, answers, results[item.n])).join("")}</ol>
+    </fieldset>`).join("")}
+    <div class="quiz-actions">${attempt
+      ? `<button type="button" class="btn primary" id="redoQuiz">重做一遍</button>`
+      : `<button type="submit" class="btn primary">提交答案</button><span class="hint">交卷后显示答案和原文依据。</span>`}</div>
+    </form>`;
+  // a marked attempt is read-only ("看原文" buttons stay usable, so not the whole fieldset)
+  if (attempt) for (const el of $$("#quizForm input, #quizForm select")) el.disabled = true;
+}
+
+function quizAnswers() {
+  const form = $("#quizForm"), out = {};
+  for (const el of form.elements) {
+    if (!el.name || !el.name.startsWith("q")) continue;
+    if (el.type === "radio" && !el.checked) continue;
+    if (el.value !== "") out[el.name.slice(1)] = el.type === "text" ? el.value.trim() : el.value;
+  }
+  return out;
+}
+
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "quizForm") return;
+  e.preventDefault();
+  const answers = quizAnswers();
+  const count = quiz.groups.reduce((n, g) => n + g.items.length, 0);
+  const blank = count - Object.keys(answers).length;
+  if (blank && !(await confirmDialog(`还有 ${blank} 题没有作答，确定交卷吗？`, { ok: "交卷" }))) return;
+  try {
+    quiz.attempt = await api(`/api/reading/${encodeURIComponent(aid)}/quiz`, { method: "POST", body: { answers } });
+  } catch (error) { return toast(error.message); }
+  renderQuiz();
+  $("#quiz").scrollIntoView({ block: "start", behavior: "smooth" });
+  refreshSidebar();
+});
+
+document.addEventListener("click", async e => {
+  if (e.target.id === "redoQuiz") { quiz.attempt = null; renderQuiz(); return; }
+  if (e.target.id === "makeQuiz") {
+    const btn = e.target;
+    btn.disabled = true;
+    btn.textContent = "出题中，大约需要半分钟…";
+    try {
+      quiz = await api(`/api/reading/${encodeURIComponent(aid)}/questions`, { method: "POST" });
+      render();  // paragraph letters for the matching questions
+      renderQuiz();
+    } catch (error) {
+      alertDialog(error.message);
+      btn.disabled = false;
+      btn.textContent = "用 API 出题";
+    }
+    return;
+  }
+  const go = e.target.closest("[data-go-sent], [data-go-para]");
+  if (go) {
+    const el = go.dataset.goSent !== undefined ? $(`#s${go.dataset.goSent}`) : $(`#p${go.dataset.goPara}`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.remove("flash");
+    void el.offsetWidth;  // restart the highlight
+    el.classList.add("flash");
+  }
+});
+
+async function loadQuiz() {
+  try { quiz = await api(`/api/reading/${encodeURIComponent(aid)}/quiz`); } catch { quiz = null; }
+  render();
+  renderQuiz();
+}
+
 // ---------- reading time for the daily plan: page visible and the reader active in the last 2 minutes
 let lastActive = Date.now(), readPending = 0;
 for (const type of ["scroll", "click", "keydown", "pointermove"]) addEventListener(type, () => { lastActive = Date.now(); }, { passive: true });
@@ -138,7 +283,7 @@ function setZh(on) { zhOn = on; storeFlag("readingZh", on); render(); }
 $("#zhBtn").onclick = () => setZh(!zhOn);
 $("#marksBtn").onclick = () => { marksOn = !marksOn; render(); };
 document.addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea, select")) return;
   if (e.key === "c" || e.key === "C") setZh(!zhOn);
   if (e.key === "m" || e.key === "M") { marksOn = !marksOn; render(); }
   if (e.key === "Escape") hidePop();
@@ -154,6 +299,7 @@ window.addEventListener("profilechange", () => { if (cues.length) { render(); sh
   $("#title").textContent = data.title;
   showMeta();
   render();
+  await loadQuiz();
   await loadSavedWords();
   const target = location.hash && document.getElementById(location.hash.slice(1));
   if (target) { target.scrollIntoView({ block: "center" }); target.classList.add("flash"); }

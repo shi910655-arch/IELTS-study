@@ -88,6 +88,7 @@ def list_articles() -> list[dict]:
             # 分级阅读: a built-in passage ("graded": its id) or one the API wrote ("ai"), and its level
             "level": data.get("level"), "graded": data.get("graded"), "ai": bool(data.get("ai")),
             "topic": data.get("topic", ""),
+            "questionCount": sum(len(g.get("items", [])) for g in data.get("questions") or [] if isinstance(g, dict)),
         })
     items.sort(key=lambda x: -x["created"])
     return items
@@ -181,6 +182,9 @@ def run_retranslate_job(pipeline, job) -> None:
             if spent_line := usage.describe(usage.since(spent)):
                 job.log.append(spent_line)
             data["lang"] = lang
+            current = load_article(job.video_id) or {}  # questions written while this ran (quiz.py) stay
+            if "questions" in current:
+                data["questions"] = current["questions"]
             save_article(data)
             pipeline._set(job, "done", 1.0)
         except Exception as e:

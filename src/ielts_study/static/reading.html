@@ -58,6 +58,8 @@
 <script src="/static/common.js"></script>
 <script>
 let graded = null, tab = null, engine = null;
+// 阅读练习 on a card: "12 题" before trying, "答对 9/12" after
+const quizMeta = q => !q ? "" : q.right === undefined ? ` · ${q.total} 题` : ` · 答对 ${q.right}/${q.total}`;
 const textBox = $("#text");
 function updateCount() {
   const words = (textBox.value.match(/[A-Za-z][A-Za-z'’-]*/g) || []).length;
@@ -88,7 +90,7 @@ function renderLevel() {
       <button type="button" class="graded-open" data-open="${esc(a.id)}" data-article="${esc(a.articleId || "")}">
         <span class="graded-top">${a.topic ? `<span class="badge phrase">${esc(a.topic)}</span>` : ""}${a.ai ? `<span class="badge word">AI 写的</span>` : ""}</span>
         <b>${esc(a.title)}</b>
-        <span class="graded-meta">${a.wordCount} 词 · ${a.articleId ? "读过" : "未读"}</span>
+        <span class="graded-meta">${a.wordCount} 词 · ${a.articleId ? "读过" : "未读"}${quizMeta(a.quiz)}</span>
         <span class="graded-progress" hidden></span>
       </button>
       ${a.ai ? `<button type="button" class="iconbtn graded-del" data-del="${esc(a.articleId)}" aria-label="删除 ${esc(a.title)}">删除</button>` : ""}
@@ -148,7 +150,7 @@ async function loadList() {
       <a class="article-link" href="/reading/${encodeURIComponent(a.id)}">
         <b>${esc(a.title)}</b>
         <span class="article-preview">${esc(a.preview)}</span>
-        <span class="article-meta">${a.wordCount} 词 · ${a.sentenceCount} 句 · ${esc(translationLabel(a.translator, a.translatorModel, a.translator !== "local"))} · ${new Date(a.created * 1000).toLocaleDateString("zh-CN")}</span>
+        <span class="article-meta">${a.wordCount} 词 · ${a.sentenceCount} 句 · ${esc(translationLabel(a.translator, a.translatorModel, a.translator !== "local"))} · ${new Date(a.created * 1000).toLocaleDateString("zh-CN")}${quizMeta(a.quiz)}</span>
       </a>
       <button type="button" class="del iconbtn" data-id="${esc(a.id)}" aria-label="删除 ${esc(a.title)}">删除</button>
     </article>`).join("") : `<div class="empty">还没有自己的文章。粘贴一篇英文文章开始精读。</div>`;

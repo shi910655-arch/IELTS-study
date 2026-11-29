@@ -13,11 +13,12 @@
     <header class="hero page-heading">
       <div>
         <h1>错句本</h1>
-        <p>听写低于 90% 的句子都在这里，可以直接在这一页重练，到 90% 以上会自动移出。删除视频后，错句和原声会保留。作文和口语里查出语法错误的句子也会放进来，按复习计划练习改错。</p>
+        <p>听写低于 90% 的句子都在这里，可以直接在这一页重练，到 90% 以上会自动移出。删除视频后，错句和原声会保留。作文和口语里查出语法错误的句子也会放进来，按复习计划练习改错。阅读练习做错的题也在这里，回到文章重做答对后会移出。</p>
       </div>
       <label class="btn mistakes-cover"><input type="checkbox" id="cover"> 遮住原文</label>
     </header>
     <section id="grammar" class="mistake-group" hidden></section>
+    <section id="readingQuiz" class="mistake-group" hidden></section>
     <div id="groups"></div>
   </main>
 </div>
@@ -190,6 +191,30 @@ $("#grammar").addEventListener("click", async e => {
 api("/api/grammar").then(g => {
   grammarCards = g.due; grammarTotal = g.total; renderGrammar();
   if (location.hash === "#grammar" && grammarTotal) $("#grammar").scrollIntoView();
+}).catch(() => {});
+
+// ---------------------------------------------------------------- reading: questions answered wrongly
+const QUIZ_TYPE = { tfng: "判断题", headings: "段落标题", matching: "段落信息", completion: "填空题", choice: "选择题" };
+function renderReadingQuiz(list) {
+  const box = $("#readingQuiz");
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const byArticle = new Map();
+  for (const m of list) (byArticle.get(m.articleId) || byArticle.set(m.articleId, []).get(m.articleId)).push(m);
+  box.innerHTML = `<div class="section-h"><h2>阅读错题</h2><span class="muted">${list.length} 题 · 回到文章重做，答对后移出</span></div>
+    <div class="vlist">${[...byArticle.values()].map(ms => `<article class="grammar-card">
+      <div class="ops"><b>${esc(ms[0].title)}</b><a class="btn" href="/reading/${encodeURIComponent(ms[0].articleId)}#quiz">去重做</a></div>
+      ${ms.map(m => `<div class="reading-miss">
+        <span class="badge">${QUIZ_TYPE[m.type] || ""} · 问题 ${m.n}</span>
+        <span>${m.type === "headings" ? `段落 ${String.fromCharCode(65 + m.p)} 的标题` : esc(m.question)}</span>
+        <span class="muted">你的答案：${esc(m.given || "（没答）")} · 正确答案：<b>${esc(m.answer)}</b></span>
+        ${m.sentence ? `<span class="answer muted">原文：${esc(m.sentence)}</span>` : ""}
+      </div>`).join("")}
+    </article>`).join("")}</div>`;
+}
+api("/api/reading/mistakes").then(list => {
+  renderReadingQuiz(list);
+  if (location.hash === "#reading" && list.length) $("#readingQuiz").scrollIntoView();
 }).catch(() => {});
 
 $("#cover").addEventListener("change", e => document.body.classList.toggle("cover-answers", e.target.checked));

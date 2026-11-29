@@ -51,8 +51,8 @@ def load_activity() -> dict:
 
 
 def log_activity(kind: str, amount: float = 1, now: float | None = None) -> dict:
-    """Add to today's counter: listen / read (seconds), dictate / review / new (counts)."""
-    if kind not in ("listen", "read", "dictate", "review", "new"):
+    """Add to today's counter: listen / read (seconds), dictate / review / new / quiz (counts)."""
+    if kind not in ("listen", "read", "dictate", "review", "new", "quiz"):
         raise ValueError("unknown activity")
     with _lock:
         log = load_activity()

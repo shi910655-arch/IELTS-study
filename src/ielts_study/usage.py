@@ -24,7 +24,7 @@ DEEPSEEK_PRICES = {"deepseek-flash": _FLASH, "deepseek-v4-flash": _FLASH, "deeps
                    "deepseek-v4-pro": (0.30, 9.0, 27.0)}
 BEIJING = timezone(timedelta(hours=8))
 
-PURPOSES = ("subtitles", "meanings", "examples", "article", "writing", "speaking", "interface", "other")
+PURPOSES = ("subtitles", "meanings", "examples", "article", "questions", "writing", "speaking", "interface", "other")
 
 _running = dict.fromkeys(FIELDS, 0) | {"cost": 0.0}  # since the app started: an import's log shows the difference
 

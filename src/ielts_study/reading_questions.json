@@ -1,0 +1,307 @@
+{
+  "cet4-part-time-job": [
+    {"type": "choice", "items": [
+      {"q": "What do some parents worry about?", "options": ["Students earn too little money.", "Part-time jobs take time away from study.", "Students spend their money unwisely.", "Online projects are unsafe."], "a": 1, "e": "Parents sometimes worry that these jobs take time away from study"},
+      {"q": "According to the second paragraph, earning their own money helps students to", "options": ["buy more books.", "travel abroad.", "learn to plan a budget.", "support their whole family."], "a": 2, "e": "earning their own money teaches young people how to plan a budget"},
+      {"q": "Why does the writer mention a student who tutors?", "options": ["Tutoring is the best-paid job.", "It shows how students learn to explain ideas clearly.", "Tutoring is connected to every career.", "Tutors work fewer hours than other students."], "a": 1, "e": "A student who tutors learns to explain ideas clearly."},
+      {"q": "How many hours a week do experts suggest students should work during term time?", "options": ["No more than ten.", "No more than fifteen.", "About twenty.", "As many as they like."], "a": 1, "e": "no more than fifteen hours a week during term time"},
+      {"q": "What is the writer's overall view of part-time jobs?", "options": ["They are always harmful.", "They are only useful for earning money.", "Their value depends on how they are used.", "They should not be allowed during term time."], "a": 2, "e": "Used wisely, it can turn a student into a more confident and responsible adult."}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "examples of jobs connected to a student's future career", "a": 4, "e": "A law student might help in a legal office"},
+      {"q": "the risk of falling behind in difficult courses", "a": 3, "e": "Students who work too many hours may feel tired in class, miss deadlines or fall behind in difficult courses."},
+      {"q": "skills that employers look for", "a": 2, "e": "These communication skills are exactly what employers look for"},
+      {"q": "different kinds of work that students do", "a": 0, "e": "Some work in cafés or shops, others tutor younger students"}
+    ]}
+  ],
+  "cet4-libraries": [
+    {"type": "choice", "items": [
+      {"q": "Why are many libraries busier than ever?", "options": ["Books online are too expensive.", "Modern libraries offer much more than books.", "Students are required to study there.", "Many bookshops have closed."], "a": 1, "e": "a modern library offers much more than shelves of books"},
+      {"q": "Libraries are especially useful for people preparing for exams because they", "options": ["lend old exam papers.", "provide a calm space to study.", "offer free exam courses.", "stay open all night."], "a": 1, "e": "A library gives them a calm space, a desk and a reliable internet connection, all for free."},
+      {"q": "The example of the young mother shows that libraries", "options": ["help people save money.", "teach parents how to read.", "sell children's books cheaply.", "run classes on smartphones."], "a": 0, "e": "A young mother can borrow picture books for her children every week instead of buying them."},
+      {"q": "Which of the following is NOT mentioned as something some libraries lend?", "options": ["E-books.", "Tools.", "Cameras.", "Bicycles."], "a": 3, "e": "Some even lend tools, musical instruments or cameras."},
+      {"q": "What is the main idea of the passage?", "options": ["Libraries will soon disappear.", "Libraries still matter because they meet many needs.", "Libraries should only store old books.", "Reading online is better than visiting a library."], "a": 1, "e": "As long as these needs exist, libraries will continue to matter."}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "a place where lonely people and newcomers can find company", "a": 3, "e": "Lonely people find company there, and newcomers to a city make their first friends."},
+      {"q": "a question about whether libraries are still needed", "a": 0, "e": "some people ask whether we still need public libraries"},
+      {"q": "ways in which libraries are changing to stay useful", "a": 4, "e": "Of course, libraries must change to stay useful."},
+      {"q": "a free class for an older person", "a": 2, "e": "An elderly man can learn to use a smartphone in a free class."}
+    ]}
+  ],
+  "cet4-failure": [
+    {"type": "choice", "items": [
+      {"q": "How do we often feel when we fail, according to the writer?", "options": ["Proud.", "Embarrassed.", "Excited.", "Calm."], "a": 1, "e": "we often feel embarrassed and want to forget it as quickly as possible"},
+      {"q": "What does the writer say about Edison's famous words?", "options": ["Edison certainly said them.", "It is not certain he said them, but the idea is important.", "They were about running a business.", "They were invented by his rivals."], "a": 1, "e": "Whether or not he really said these words, the idea behind them is important."},
+      {"q": "According to the third paragraph, failure is useful because it", "options": ["shows us where we need to improve.", "makes a business richer.", "helps us forget our mistakes.", "proves that we are unlucky."], "a": 0, "e": "Without failure, it is difficult to know where to improve."},
+      {"q": "To learn from failure, we should", "options": ["blame bad luck.", "look honestly at what went wrong.", "avoid talking about it.", "start a completely different activity."], "a": 1, "e": "We need to look honestly at what went wrong instead of blaming bad luck or other people."},
+      {"q": "Which question does the writer suggest asking after a failure?", "options": ["Who is to blame?", "Why did this happen to me?", "What can I learn from this?", "How can I forget this?"], "a": 2, "e": "what can I learn from this?"}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "the idea that one bad result does not decide our future", "a": 3, "e": "They learn that one bad result does not decide their whole future."},
+      {"q": "an inventor who tested thousands of materials", "a": 1, "e": "He tested thousands of materials before he found one that worked well in a light bulb."},
+      {"q": "the advice to talk to someone who can offer a fresh point of view", "a": 4, "e": "It also helps to talk with a teacher, a friend or a colleague who can offer a fresh point of view."},
+      {"q": "a new business that loses money", "a": 2, "e": "If a new business loses money, the owner learns what customers do not want."}
+    ]}
+  ],
+  "cet6-fast-fashion": [
+    {"type": "choice", "items": [
+      {"q": "What does the writer say about the price of a T-shirt?", "options": ["It is often higher than expected.", "It may be lower than the price of a cup of coffee.", "It includes the cost of recycling.", "It rises every few weeks."], "a": 1, "e": "A T-shirt may cost less than a cup of coffee"},
+      {"q": "Why do millions of tonnes of clothing end up in landfill each year?", "options": ["Cheap clothes are designed to be replaced quickly.", "Recycling clothes is not allowed.", "Cotton cannot be reused.", "Shops destroy the clothes they cannot sell."], "a": 0, "e": "Because cheap garments are designed to be replaced quickly, millions of tonnes end up in landfill each year"},
+      {"q": "What do we learn about factory workers in the third paragraph?", "options": ["Most of them are women.", "They earn high wages.", "Their buildings are safe.", "Conditions have improved equally everywhere."], "a": 0, "e": "Workers, most of them women, may spend long hours in crowded buildings for very little pay."},
+      {"q": "How does fast fashion affect consumers?", "options": ["It teaches them to repair clothes.", "It encourages them to treat clothes as disposable.", "It helps them choose quality over quantity.", "It brings them lasting satisfaction."], "a": 1, "e": "Fast fashion encourages us to treat clothes as disposable."},
+      {"q": "What has helped second-hand shopping become popular among young people?", "options": ["Government grants.", "Online platforms.", "Lower taxes.", "Fashion magazines."], "a": 1, "e": "Second-hand shopping, once seen as unfashionable, has become popular among young people, helped by online platforms."},
+      {"q": "What does the writer believe about changing the fashion industry?", "options": ["It will happen very quickly.", "It depends only on governments.", "It needs action from governments, brands and individuals.", "It is impossible."], "a": 2, "e": "But individual choices matter too."}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "a comparison between the price of clothing and an everyday drink", "a": 0, "e": "A T-shirt may cost less than a cup of coffee"},
+      {"q": "the amount of water needed to make a single item", "a": 1, "e": "Growing the cotton for a single pair of jeans can use thousands of litres of water"},
+      {"q": "companies that take back old clothes", "a": 4, "e": "Some companies now offer repair services or take back old clothes for recycling."},
+      {"q": "a call for brands to explain how their products are made", "a": 5, "e": "brands must be more open about how their products are made"}
+    ]}
+  ],
+  "cet6-smartphone-memory": [
+    {"type": "choice", "items": [
+      {"q": "What could most people do a generation ago?", "options": ["Recite the phone numbers of family and close friends.", "Remember every photograph they took.", "Find answers to questions very quickly.", "Keep their schedules without paper."], "a": 0, "e": "most people could recite the phone numbers of their family and close friends"},
+      {"q": "In the experiments, participants who believed information would be saved on a computer", "options": ["remembered it better.", "were less likely to remember it.", "deleted it themselves.", "forgot where it was stored."], "a": 1, "e": "participants who believed that information would be saved on a computer were less likely to remember it"},
+      {"q": "How do some researchers view relying on phones for routine facts?", "options": ["As a sensible use of resources.", "As a danger to creativity.", "As something that should be banned.", "As a completely new problem."], "a": 0, "e": "Some researchers see this as a sensible use of resources."},
+      {"q": "According to the fourth paragraph, taking photographs of an experience", "options": ["improves our memory of it.", "can weaken our memory of the event.", "has no effect on memory.", "helps us pay more attention."], "a": 1, "e": "can weaken our memory of the event itself"},
+      {"q": "Why do teachers encourage students to test themselves?", "options": ["It is faster than reading.", "It strengthens learning more than rereading.", "It means students do not need phones.", "Exams require it."], "a": 1, "e": "because this strengthens learning far more than rereading or searching again"},
+      {"q": "What is the writer's conclusion?", "options": ["Smartphones will soon disappear.", "Phones should support memory rather than replace it.", "Memory is no longer necessary.", "People should stop taking photographs."], "a": 1, "e": "The challenge is to use them as tools that support our memory rather than replace it."}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "a name given to the effect of searching online on memory", "a": 1, "e": "Psychologists have studied a phenomenon sometimes called the Google effect."},
+      {"q": "an example of a harmless use of a phone", "a": 4, "e": "Using a phone to record a shopping list is unlikely to cause harm."},
+      {"q": "the idea that human memory has always relied on outside help", "a": 2, "e": "Human memory has always relied on outside help, from written notes to libraries."},
+      {"q": "why knowledge held in memory helps us to think critically", "a": 3, "e": "knowledge held in memory allows us to make connections, notice patterns and think critically"}
+    ]}
+  ],
+  "cet6-remote-work": [
+    {"type": "choice", "items": [
+      {"q": "What accelerated the move to remote work?", "options": ["Cheaper office space.", "The global pandemic.", "New employment laws.", "Rising fuel prices."], "a": 1, "e": "the global pandemic accelerated the change dramatically"},
+      {"q": "Which of the following is mentioned as an advantage for employees?", "options": ["Higher salaries.", "Saving the time and money once spent commuting.", "Longer holidays.", "Faster promotion."], "a": 1, "e": "Employees save the time and money they once spent commuting"},
+      {"q": "Why might young workers be at a disadvantage when working from home?", "options": ["They are paid less at home.", "They may lose the chance to learn by watching experienced staff.", "They lack good internet connections.", "They prefer to work in an office."], "a": 1, "e": "young workers may lose the chance to learn by watching experienced staff"},
+      {"q": "In a hybrid model, the office becomes mainly a place for", "options": ["individual tasks.", "meetings, training and collaboration.", "storing equipment.", "part-time workers."], "a": 1, "e": "a place for meetings, training and collaboration rather than individual tasks"},
+      {"q": "What has happened to some smaller towns?", "options": ["They have lost residents.", "They have attracted new residents.", "They have built new offices.", "Their shops have closed."], "a": 1, "e": "smaller towns have attracted new residents who no longer need to live close to their employers"}
+    ]},
+    {"type": "matching", "items": [
+      {"q": "the money companies can save", "a": 1, "e": "Companies, meanwhile, can reduce the cost of office space"},
+      {"q": "the difficulty of separating work from private life", "a": 2, "e": "Some employees find it hard to separate their professional and private lives"},
+      {"q": "effects on transport and housing", "a": 4, "e": "Transport systems and housing markets are adjusting to these new patterns."},
+      {"q": "the idea that the traditional working day is no longer the only option", "a": 5, "e": "the traditional nine-to-five day in a central office is no longer the only option"}
+    ]}
+  ],
+  "ielts55-rooftop-gardens": [
+    {"type": "tfng", "items": [
+      {"q": "Open land in crowded cities is usually cheap.", "a": "FALSE", "e": "open land is scarce and expensive"},
+      {"q": "Buildings with green roofs need less air conditioning in summer.", "a": "TRUE", "e": "buildings with green roofs stay cooler in summer and need less air conditioning"},
+      {"q": "Toronto was the first city in the world to require green roofs.", "a": "NOT GIVEN", "e": "Some cities, such as Toronto and Copenhagen, now require certain new buildings to include green roofs"},
+      {"q": "Many people who garden say it helps them feel less stressed.", "a": "TRUE", "e": "many participants say that working with plants reduces stress"},
+      {"q": "Rooftop gardens need very little care once they have been built.", "a": "FALSE", "e": "Gardens also require regular maintenance"},
+      {"q": "Rooftop gardens are more common in Asia than in Europe.", "a": "NOT GIVEN", "e": "Across the world, rooftops that were once empty are being turned into gardens"}
+    ]},
+    {"type": "completion", "limit": 2, "items": [
+      {"q": "In winter, the layer of soil on a green roof works as ____.", "a": ["insulation"], "e": "the layer of soil acts as insulation"},
+      {"q": "Because green roofs absorb rainwater, they reduce the risk of ____.", "a": ["flooding"], "e": "which reduces the risk of flooding"},
+      {"q": "Engineers must check that a roof is strong enough to carry the extra ____.", "a": ["weight"], "e": "strong enough to carry the extra weight"},
+      {"q": "Local governments sometimes offer ____ to help with costs.", "a": ["grants"], "e": "local governments sometimes offer grants to help with costs"}
+    ]},
+    {"type": "choice", "items": [
+      {"q": "Why do some companies now design lightweight systems?", "options": ["So that they can be installed on older buildings.", "To reduce the amount of water used.", "To attract more bees.", "So that trees can be grown on them."], "a": 0, "e": "lightweight systems that can be installed on older buildings"}
+    ]}
+  ],
+  "ielts55-bicycle": [
+    {"type": "tfng", "items": [
+      {"q": "Karl Drais's machine had pedals.", "a": "FALSE", "e": "a wooden machine with two wheels and no pedals"},
+      {"q": "Drais hoped that his machine would replace horses.", "a": "TRUE", "e": "Drais hoped his invention would replace horses"},
+      {"q": "The penny-farthing was first built in Britain.", "a": "NOT GIVEN", "e": "This led to the famous penny-farthing"},
+      {"q": "Riders of the penny-farthing could easily fall forward.", "a": "TRUE", "e": "riders sat high above the ground and could easily fall forward"},
+      {"q": "The basic design of the safety bicycle has changed a great deal since the 1880s.", "a": "FALSE", "e": "This basic design has changed little since then."},
+      {"q": "Electric bicycles cost less than ordinary bicycles.", "a": "NOT GIVEN", "e": "electric bicycles now allow people to travel longer distances with less effort"}
+    ]},
+    {"type": "completion", "limit": 1, "items": [
+      {"q": "Karl Drais built his wooden machine in ____.", "a": ["1817"], "e": "In 1817, a German inventor named Karl Drais built a wooden machine"},
+      {"q": "In the 1860s, French makers attached pedals directly to the ____ wheel.", "a": ["front"], "e": "French makers attached them directly to the front wheel"},
+      {"q": "The safety bicycle used a ____ to connect the pedals to the rear wheel.", "a": ["chain"], "e": "a chain that connected the pedals to the rear wheel"},
+      {"q": "Air-filled rubber ____ made riding far more comfortable.", "a": ["tyres", "tires"], "e": "air-filled rubber tyres made riding far more comfortable"}
+    ]},
+    {"type": "choice", "items": [
+      {"q": "How did the bicycle influence fashion?", "options": ["Women began to wear heavier skirts.", "Heavy skirts gave way to more practical clothing.", "Riders had to wear uniforms.", "Cycling clothes became expensive."], "a": 1, "e": "heavy skirts gave way to more practical clothing"},
+      {"q": "Why has the bicycle become popular again recently?", "options": ["Because of concerns about pollution, traffic and health.", "Because cars were banned in many cities.", "Because bicycles became faster than cars.", "Because train tickets became more expensive."], "a": 0, "e": "Concerns about pollution, traffic and health have encouraged cities to build cycle lanes"}
+    ]}
+  ],
+  "ielts55-bees": [
+    {"type": "tfng", "items": [
+      {"q": "About three-quarters of the world's major food crops depend at least partly on animals for pollination.", "a": "TRUE", "e": "Around three-quarters of the world's major food crops depend at least partly on animals for pollination"},
+      {"q": "Beekeepers have sometimes lost a third or more of their colonies in one winter.", "a": "TRUE", "e": "sometimes a third or more in a single winter"},
+      {"q": "Wild bees receive more attention than honeybees.", "a": "FALSE", "e": "Wild bees, which receive less attention than honeybees, are also in trouble"},
+      {"q": "A field of wheat provides plenty of food for bees.", "a": "FALSE", "e": "A field of wheat, for example, offers almost nothing for a hungry bee."},
+      {"q": "The European Union has limited the outdoor use of some chemicals that can harm bees.", "a": "TRUE", "e": "the European Union restricted the outdoor use of several such chemicals"},
+      {"q": "The Varroa mite was first found in Asia.", "a": "NOT GIVEN", "e": "A tiny mite called Varroa attacks honeybee colonies and spreads viruses between them."}
+    ]},
+    {"type": "completion", "limit": 1, "items": [
+      {"q": "One major cause of the decline is the loss of ____.", "a": ["habitat"], "e": "One major factor is the loss of habitat."},
+      {"q": "Some pesticides affect bees' ability to find their way home or to fight ____.", "a": ["disease"], "e": "affecting their ability to find their way home or to fight disease"},
+      {"q": "Warmer temperatures can change when flowers ____.", "a": ["bloom"], "e": "warmer temperatures can change when flowers bloom"},
+      {"q": "Farmers can leave strips of wild flowers at the ____ of their fields.", "a": ["edges"], "e": "Farmers can leave strips of wild flowers at the edges of their fields"}
+    ]},
+    {"type": "choice", "items": [
+      {"q": "What is the main point of the final paragraph?", "options": ["Protecting bees also protects our food and natural systems.", "Bees can be dangerous to people.", "Cities should not have gardens.", "Honey production must increase."], "a": 0, "e": "It is about protecting the food we eat and the natural systems on which all life depends."}
+    ]}
+  ],
+  "ielts65-habits": [
+    {"type": "headings", "headings": [
+      "Why a familiar trigger helps a new habit",
+      "The loop of cue, routine and reward",
+      "How much of daily life is automatic",
+      "A fresh start after a major change",
+      "Habits as a way of saving effort",
+      "Measuring how long a habit takes to form",
+      "Why willpower alone is not enough",
+      "The link between habits and intelligence",
+      "Habits that can never be changed"
+    ], "items": [
+      {"p": 0, "a": 2}, {"p": 1, "a": 1}, {"p": 2, "a": 5}, {"p": 3, "a": 0}, {"p": 4, "a": 6}, {"p": 5, "a": 3}, {"p": 6, "a": 4}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "In the University College London study, every volunteer needed about sixty-six days to form a habit.", "a": "FALSE", "e": "although the range was remarkably wide, from less than three weeks to well over eight months"},
+      {"q": "Missing a single day seriously damaged the process of forming a habit.", "a": "FALSE", "e": "missing a single day did not significantly damage the process"},
+      {"q": "When an unwanted habit is broken, the original associations are erased.", "a": "FALSE", "e": "the original associations are not erased; they are merely overridden"},
+      {"q": "Most of the volunteers in the University College London study were students.", "a": "NOT GIVEN", "e": "A study at University College London followed volunteers who were trying to adopt a new daily behaviour"},
+      {"q": "Moving house can make it easier to start using public transport.", "a": "TRUE", "e": "this disruption makes it easier to adopt new behaviours, such as using public transport instead of driving"}
+    ]},
+    {"type": "completion", "limit": 2, "items": [
+      {"q": "As a habit develops, brain activity shifts towards structures that control ____.", "a": ["automatic actions"], "e": "structures deeper in the brain that control automatic actions"},
+      {"q": "Simple actions became automatic far more quickly than ____ ones.", "a": ["demanding"], "e": "Simple actions became automatic far more quickly than demanding ones."},
+      {"q": "Keeping a phone in another room while working removes the ____.", "a": ["cue"], "e": "Removing the cue, for example by keeping a phone in another room while working"}
+    ]}
+  ],
+  "ielts65-desalination": [
+    {"type": "headings", "headings": [
+      "Water everywhere, but little to drink",
+      "From boiling to membranes",
+      "Falling costs and a national success",
+      "The problem of energy and money",
+      "What to do with the salty leftovers",
+      "Part of the answer, not the whole answer",
+      "Why seawater damages crops",
+      "A ban on new plants"
+    ], "items": [
+      {"p": 0, "a": 0}, {"p": 1, "a": 1}, {"p": 2, "a": 2}, {"p": 3, "a": 3}, {"p": 4, "a": 4}, {"p": 5, "a": 5}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "Most of the Earth's fresh water is easy for humans to reach.", "a": "FALSE", "e": "much of that is locked away in ice or deep underground"},
+      {"q": "Heat-based desalination was practical mainly in regions where fuel was cheap.", "a": "TRUE", "e": "which made it practical mainly in regions with cheap fuel"},
+      {"q": "Reverse osmosis was invented in Israel.", "a": "NOT GIVEN", "e": "Since the 1970s, a different technique called reverse osmosis has become dominant."},
+      {"q": "Desalination needs more energy than treating river water.", "a": "TRUE", "e": "Even the most efficient plants require far more energy than treating river or groundwater"},
+      {"q": "Desalination plants usually produce less brine than drinking water.", "a": "FALSE", "e": "plants typically discharge more than a litre of brine"}
+    ]},
+    {"type": "completion", "limit": 1, "items": [
+      {"q": "In reverse osmosis, seawater is pushed at high pressure through extremely fine ____.", "a": ["membranes"], "e": "seawater is pushed at high pressure through extremely fine membranes"},
+      {"q": "Brine can harm marine life on the seabed if it is not properly ____.", "a": ["diluted"], "e": "harm marine life if it is not properly diluted"},
+      {"q": "Engineers are experimenting with ____ that spread the brine more widely.", "a": ["diffusers"], "e": "Engineers are experimenting with diffusers that spread the brine more widely"},
+      {"q": "Cheaper ways to increase supply include reducing leaks and recycling ____.", "a": ["wastewater"], "e": "recycling wastewater"}
+    ]}
+  ],
+  "ielts65-bilingual": [
+    {"type": "headings", "headings": [
+      "Early fears and flawed research",
+      "A Canadian turning point",
+      "Two languages that are always active",
+      "Protection in later life?",
+      "An advantage under question",
+      "Benefits that are not in doubt",
+      "The real question for learners",
+      "Why children learn languages faster than adults",
+      "Teaching methods in bilingual schools"
+    ], "items": [
+      {"p": 0, "a": 0}, {"p": 1, "a": 1}, {"p": 2, "a": 2}, {"p": 3, "a": 3}, {"p": 4, "a": 4}, {"p": 5, "a": 5}, {"p": 6, "a": 6}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "Early twentieth-century studies often compared children from different social backgrounds.", "a": "TRUE", "e": "they often compared children from different social backgrounds"},
+      {"q": "The Canadian study found that bilingual children did worse on tests of mental flexibility.", "a": "FALSE", "e": "bilingual children performed as well as, or better than, monolingual children on a range of tests, particularly those requiring mental flexibility"},
+      {"q": "Bilingualism prevents dementia.", "a": "FALSE", "e": "although bilingualism does not appear to prevent the disease itself"},
+      {"q": "Some large-scale studies have found no consistent difference in executive function between bilinguals and monolinguals.", "a": "TRUE", "e": "Some large-scale studies have failed to find any consistent difference in executive function between bilinguals and monolinguals"},
+      {"q": "Most bilingual people in the world speak English as one of their languages.", "a": "NOT GIVEN", "e": "More than half of the world's population is thought to use two or more languages in daily life."}
+    ]},
+    {"type": "completion", "limit": 2, "items": [
+      {"q": "Bilingualism may help to build cognitive ____, so that the brain can compensate for damage for longer.", "a": ["reserve"], "e": "bilingualism helps to build cognitive reserve"},
+      {"q": "Executive functions are used to focus attention, ignore distractions and ____ between tasks.", "a": ["switch"], "e": "the mental skills used to focus attention, ignore distractions and switch between tasks"},
+      {"q": "Critics suggest that positive results were more likely to be ____ than negative ones.", "a": ["published"], "e": "positive results were more likely to be published than negative ones"}
+    ]}
+  ],
+  "ielts75-choice": [
+    {"type": "matching", "items": [
+      {"q": "a way of greatly increasing participation in retirement savings", "a": 5, "e": "automatically enrolling employees in a well-designed default plan has dramatically increased participation"},
+      {"q": "a description of an experiment involving food samples", "a": 1, "e": "Researchers set up a tasting stand that displayed either six or twenty-four varieties of jam."},
+      {"q": "an example of a personal rule for limiting comparison", "a": 6, "e": "Some people adopt personal rules, such as considering no more than three alternatives"},
+      {"q": "a claim that having no choice is linked to lower well-being", "a": 7, "e": "the absence of choice is generally associated with lower well-being"},
+      {"q": "a reference to a study that combined the results of many experiments", "a": 4, "e": "A meta-analysis of dozens of experiments found that the average effect of choice overload was close to zero"}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "More visitors stopped at the display of twenty-four jams.", "a": "TRUE", "e": "The larger display attracted more visitors"},
+      {"q": "Shoppers who saw six jams spent more money in the supermarket overall.", "a": "NOT GIVEN", "e": "shoppers who encountered it were far less likely to make a purchase than those who saw the smaller selection"},
+      {"q": "Maximisers tend to be more satisfied with their outcomes than satisficers.", "a": "FALSE", "e": "yet report lower satisfaction with them and higher levels of stress"},
+      {"q": "The meta-analysis found that choice overload had a strong effect on average.", "a": "FALSE", "e": "the average effect of choice overload was close to zero"}
+    ]},
+    {"type": "choice", "items": [
+      {"q": "According to the passage, choice overload is most likely to occur when", "options": ["options are difficult to compare.", "the chooser is an expert.", "there is plenty of time to decide.", "the products are cheap."], "a": 0, "e": "when options are difficult to compare"},
+      {"q": "What is the writer's main conclusion?", "options": ["Choice is harmful and should be limited.", "The value of choice depends on context and on how options are presented.", "More choice always increases welfare.", "Businesses should offer fewer products."], "a": 1, "e": "the value of choice depends heavily on context and on how options are presented"}
+    ]},
+    {"type": "completion", "limit": 1, "items": [
+      {"q": "Once a decision is made, attractive alternatives may generate ____.", "a": ["regret"], "e": "the very existence of attractive alternatives may generate regret"},
+      {"q": "Satisficers settle for an option that meets their ____.", "a": ["criteria"], "e": "satisficers settle for an option that meets their criteria"}
+    ]}
+  ],
+  "ielts75-rewilding": [
+    {"type": "headings", "headings": [
+      "From careful management to letting nature lead",
+      "Many forms, one shared acceptance of uncertainty",
+      "A failing farm transformed",
+      "Engineers of the wetland",
+      "Objections from farmers and critics",
+      "Making room for people",
+      "Measuring an open-ended experiment",
+      "A new relationship with nature",
+      "The cost of reintroducing wolves",
+      "Why storks left Britain"
+    ], "items": [
+      {"p": 0, "a": 0}, {"p": 1, "a": 1}, {"p": 2, "a": 2}, {"p": 3, "a": 3}, {"p": 4, "a": 4}, {"p": 5, "a": 5}, {"p": 6, "a": 6}, {"p": 7, "a": 7}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "Traditional nature conservation in Europe often relied on intensive management.", "a": "TRUE", "e": "nature conservation in Europe focused on protecting particular sites and species, often through intensive management"},
+      {"q": "Every rewilding project involves reintroducing large predators.", "a": "FALSE", "e": "Others simply involve removing drainage systems"},
+      {"q": "Intensive farming at Knepp did not make enough money on its heavy clay soils.", "a": "TRUE", "e": "intensive arable and dairy farming proved financially unviable on heavy clay soils"},
+      {"q": "The Knepp Estate is paid by the government for storing carbon.", "a": "NOT GIVEN", "e": "payments for environmental services such as carbon storage and flood prevention"},
+      {"q": "Critics agree that the term rewilding is clearly defined.", "a": "FALSE", "e": "Some critics argue that the term itself is ill-defined"}
+    ]},
+    {"type": "completion", "limit": 3, "items": [
+      {"q": "At Knepp, free-roaming herds were introduced to mimic the grazing of ____.", "a": ["extinct wild animals"], "e": "to mimic the grazing of extinct wild animals"},
+      {"q": "Beaver dams slow the flow of water and reduce flooding ____.", "a": ["downstream"], "e": "reduce flooding downstream"},
+      {"q": "Guard dogs and improved ____ have helped to reduce conflict between predators and farmers.", "a": ["fencing"], "e": "including guard dogs and improved fencing"},
+      {"q": "Long-term ____ is essential to find out whether early gains in biodiversity last.", "a": ["monitoring"], "e": "long-term monitoring is essential to determine whether early gains in biodiversity are sustained"}
+    ]}
+  ],
+  "ielts75-automation": [
+    {"type": "matching", "items": [
+      {"q": "a historical group of workers who destroyed machines", "a": 0, "e": "textile workers known as Luddites destroyed mechanised looms"},
+      {"q": "a change in the share of workers employed in agriculture", "a": 1, "e": "a large proportion of the workforce in industrialised countries was employed in agriculture"},
+      {"q": "evidence that areas more exposed to robots saw lower wages", "a": 2, "e": "areas more exposed to automation experienced lower employment and wages"},
+      {"q": "the suggestion that tax systems may encourage too much automation", "a": 5, "e": "tax systems which treat investment in machines more favourably than employment of people may encourage excessive automation"},
+      {"q": "a quotation from a historian of technology", "a": 6, "e": "As the historian of technology Melvin Kranzberg observed"}
+    ]},
+    {"type": "tfng", "items": [
+      {"q": "In the past, technology has produced lasting mass unemployment.", "a": "FALSE", "e": "technology has not produced lasting mass unemployment"},
+      {"q": "Workers whose skills become obsolete automatically move into new roles.", "a": "FALSE", "e": "Workers whose skills become obsolete do not automatically move into the new roles created elsewhere"},
+      {"q": "Generative AI tools can raise the productivity of less experienced workers in some fields.", "a": "TRUE", "e": "such tools can substantially raise the productivity of less experienced workers in some fields"},
+      {"q": "Most governments have already introduced a universal basic income.", "a": "NOT GIVEN", "e": "Others focus on strengthening social safety nets, through measures such as unemployment insurance, wage subsidies or, more radically, a universal basic income."}
+    ]},
+    {"type": "choice", "items": [
+      {"q": "Why does the writer describe the work of a radiologist?", "options": ["To show that a job is a bundle of tasks, only some of which can be automated.", "To show that radiologists will soon disappear.", "To compare the salaries of doctors.", "To explain how medical scans are made."], "a": 0, "e": "Most occupations consist of a bundle of activities, only some of which can be automated."}
+    ]},
+    {"type": "completion", "limit": 1, "items": [
+      {"q": "Rising productivity lowered prices, increased ____ and created jobs.", "a": ["demand"], "e": "Rising productivity lowered prices, increased demand and created jobs"},
+      {"q": "Many governments emphasise education and ____ learning.", "a": ["lifelong"], "e": "Many governments emphasise education and lifelong learning"}
+    ]}
+  ]
+}

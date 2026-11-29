@@ -12,7 +12,7 @@ import random
 import threading
 from pathlib import Path
 
-from . import languages, reading
+from . import languages, quiz, reading
 
 PASSAGES_PATH = Path(__file__).with_name("graded_articles.json")
 LEVELS = [
@@ -56,12 +56,13 @@ def overview(lang: str) -> dict:
         a = opened.get(p["id"])
         items.append({"id": p["id"], "level": p["level"], "title": p["title"], "topic": p.get("topic", ""),
                       "wordCount": len(p["text"].split()), "articleId": a["id"] if a else None,
-                      "readAt": a.get("readAt", 0) if a else 0, "ai": False})
+                      "readAt": a.get("readAt", 0) if a else 0, "ai": False,
+                      "quiz": quiz.summary(a) if a else quiz.summary({"graded": p["id"]})})
     for a in saved:
         if a.get("ai") and a.get("level") in shown:
             items.append({"id": a["id"], "level": a["level"], "title": a["title"], "topic": a.get("topic", ""),
                           "wordCount": a["wordCount"], "articleId": a["id"], "readAt": a.get("readAt", 0),
-                          "ai": True, "created": a.get("created", 0)})
+                          "ai": True, "created": a.get("created", 0), "quiz": quiz.summary(a)})
     return {"levels": levels_for(lang), "articles": items}
 
 

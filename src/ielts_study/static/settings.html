@@ -482,7 +482,7 @@ if ($("#levelSummary")) {
 
 const usageGrid = $("#usageGrid");
 if (usageGrid) {
-  const PURPOSES = { subtitles: "字幕翻译", meanings: "单词释义", examples: "单词本例句", article: "分级文章",
+  const PURPOSES = { subtitles: "字幕翻译", meanings: "单词释义", examples: "单词本例句", article: "分级文章", questions: "阅读出题",
     writing: "作文批改", speaking: "口语评分", interface: "界面翻译", other: "其他" };
   const tokens = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
   const cost = r => r.cost >= 0.01 ? `约 ¥${r.cost.toFixed(2)}` : r.cost > 0 ? "不到 ¥0.01" : r.requests ? "只统计 token" : "¥0.00";

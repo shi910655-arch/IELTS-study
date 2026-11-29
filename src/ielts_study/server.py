@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlpars
 from .config import HOST, LIBRARY_DIR, PORT, STATIC_DIR
 from .dictionary import Dictionary
 from .pipeline import Pipeline, ensure_annotation, list_library
-from . import asr, backup, goals, graded, grammar, i18n, keep, languages, local_mt, placement, plan, reading, review, network, speaking, tts, usage, wordbook, words, writing
+from . import asr, backup, goals, graded, grammar, i18n, keep, languages, local_mt, placement, plan, quiz, reading, review, network, speaking, tts, usage, wordbook, words, writing
 from .settings import delete_provider, load_settings, save_settings, settings_from
 
 _vocab_lock = words._lock  # held while a deleted video's sentences are kept for its words
@@ -586,7 +586,14 @@ def make_handler(app: App):
 
                 return self._json(storage.overview())
             if p == "/api/reading":
-                return self._json(reading.list_articles())
+                return self._json([{**a, "quiz": quiz.summary(a)} for a in reading.list_articles()])
+            if p == "/api/reading/mistakes":  # questions answered wrongly in the latest attempts
+                return self._json(quiz.mistakes())
+            if p.startswith("/api/reading/") and p.endswith("/quiz"):
+                data = reading.load_article(p.split("/")[3])
+                if not data:
+                    return self._json({"error": "not found"}, 404)
+                return self._json({**quiz.overview(data), "hasApi": api_ready()})
             if p == "/api/graded":
                 return self._json(graded.overview(i18n.load()["native"]))
             if p == "/api/tts/status":
@@ -1019,6 +1026,33 @@ def make_handler(app: App):
                 if settings.engine != "api":
                     return self._json({"error": "用 API 写文章需要先在设置里配置翻译 API。"}, 400)
                 return self._json(graded.generate(app.pipeline, level, str(body.get("topic") or ""), settings).to_json())
+            if p.startswith("/api/reading/") and p.endswith("/quiz"):  # mark the answers
+                data = reading.load_article(p.split("/")[3])
+                answers = body.get("answers")
+                if not data or not quiz.groups_for(data):
+                    return self._json({"error": "not found"}, 404)
+                if not isinstance(answers, dict):
+                    return self._json({"error": "bad request"}, 400)
+                result = quiz.save_attempt(data["id"], quiz.mark(data, answers))
+                plan.log_activity("quiz")
+                return self._json(result)
+            if p.startswith("/api/reading/") and p.endswith("/questions"):  # the API writes questions
+                data = reading.load_article(p.split("/")[3])
+                if not data:
+                    return self._json({"error": "not found"}, 404)
+                if data.get("graded"):
+                    return self._json({"error": "这篇文章已经有题目了。"}, 400)
+                if not api_ready():
+                    return self._json({"error": "用 API 出题需要先在设置里配置 API。"}, 400)
+                from .translate import TranslationError
+
+                try:
+                    quiz.generate(data, load_settings())
+                except ValueError as error:
+                    return self._json({"error": str(error)}, 400)
+                except TranslationError as error:
+                    return self._json({"error": str(error)}, 502)
+                return self._json({**quiz.overview(reading.load_article(data["id"])), "hasApi": True})
             if p.startswith("/api/reading/") and p.endswith("/retranslate"):
                 aid = p.split("/")[3]
                 if not reading.load_article(aid):
