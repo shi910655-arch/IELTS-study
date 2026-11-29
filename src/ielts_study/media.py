@@ -207,12 +207,14 @@ def download_audio(url: str, out_dir: Path, log=print, progress=None) -> Path:
 MEDIA_TYPES = (".mp4", ".mkv", ".webm", ".mov", ".m4a", ".mp3", ".aac", ".ogg", ".opus", ".wav", ".flac")
 
 
-def download(url: str, out_dir: Path, quality: str, log=print, progress=None) -> tuple[Path, Path | None]:
-    """Returns (video_path, subtitle_path_or_None)."""
+def download(url: str, out_dir: Path, quality: str, log=print, progress=None,
+             info: dict | None = None) -> tuple[Path, Path | None]:
+    """Returns (video_path, subtitle_path_or_None). `info`: what probe() already returned for this link, so the
+    site is not asked twice."""
     import yt_dlp
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    info = probe(url, log)
+    info = info or probe(url, log)
     if info.get("_media_url"):  # a podcast episode: its audio is a plain file
         return download_audio(info["_media_url"], out_dir, log, progress), None
     sub_langs = english_sub_langs(info)

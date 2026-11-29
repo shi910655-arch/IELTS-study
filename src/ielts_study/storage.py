@@ -30,6 +30,20 @@ def _video_encoder(rate: int) -> list[str]:
     return ["-c:v", "libx264", "-preset", "veryfast", "-b:v", f"{rate}k"]
 
 
+_info_cache: dict[tuple, dict] = {}  # (path, size, mtime) -> media_info: the storage page lists every video
+
+
+def cached_media_info(path: Path) -> dict:
+    """media_info, read again only when the file changed (a shrink replaces it)."""
+    st = path.stat()
+    key = (str(path), st.st_size, st.st_mtime_ns)
+    if key not in _info_cache:
+        if len(_info_cache) > 500:
+            _info_cache.clear()
+        _info_cache[key] = media_info(path)
+    return _info_cache[key]
+
+
 def media_info(path: Path) -> dict:
     """Duration (s) and video height from ffmpeg's header dump; height 0 means audio only."""
     out = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
@@ -57,7 +71,7 @@ def overview() -> dict:
             media = d / (data.get("video") or "")
             if not media.is_file():
                 continue
-            info = media_info(media)
+            info = cached_media_info(media)
             videos.append({
                 "id": d.name, "title": data.get("title") or d.name, "bytes": media.stat().st_size,
                 "height": info["height"], "duration": info["duration"], "audioOnly": info["height"] == 0,

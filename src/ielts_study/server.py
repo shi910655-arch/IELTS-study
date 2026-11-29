@@ -308,6 +308,21 @@ def restart_in_place() -> None:
     os.execv(sys.executable, [sys.executable, *args])  # the listening socket is not inherited
 
 
+def busy_tasks(app) -> list[str]:
+    """Work a restart would cut off: imports and other pipeline jobs, and model downloads."""
+    busy = []
+    jobs = getattr(getattr(app, "pipeline", None), "jobs", None) or {}
+    if any(job.stage not in ("done", "error") for job in list(jobs.values())):
+        busy.append("导入、翻译或压缩视频")
+    if local_mt.status()["status"] in ("downloading", "converting"):
+        busy.append("下载增强翻译模型")
+    if tts.status()["status"] == "downloading":
+        busy.append("下载朗读模型")
+    if asr._download.get("status") == "downloading":
+        busy.append("下载语音识别模型")
+    return busy
+
+
 def _spans(value, limit: int) -> list:
     """Validated [[start, end], ...] character ranges inside the saved sentence."""
     out = []
@@ -514,7 +529,37 @@ def make_handler(app: App):
             return json.loads(f.read_text(encoding="utf-8"))
 
         # ------------------------------------------------------------ routes
+        def send_response(self, code, message=None):
+            self._responded = True
+            super().send_response(code, message)
+
+        def _guarded(self, route):
+            """Run a route; a request it cannot handle gets an error reply instead of a dropped connection."""
+            self._responded = False
+            try:
+                return route()
+            except (BrokenPipeError, ConnectionResetError):
+                return None
+            except Exception as error:  # noqa: BLE001 - answered below, and printed for the terminal
+                if self._responded:  # part of a reply already went out: nothing sensible to add
+                    raise
+                if isinstance(error, (TypeError, ValueError, AttributeError, KeyError)):
+                    return self._json({"error": "请求的内容格式有误。"}, 400)
+                import traceback
+
+                traceback.print_exc()
+                return self._json({"error": f"服务器出错：{type(error).__name__}: {error}"[:300]}, 500)
+
         def do_GET(self):
+            return self._guarded(self._do_GET)
+
+        def do_POST(self):
+            return self._guarded(self._do_POST)
+
+        def do_DELETE(self):
+            return self._guarded(self._do_DELETE)
+
+        def _do_GET(self):
             if not self._admit():
                 return None
             u = urlparse(self.path)
@@ -742,7 +787,7 @@ def make_handler(app: App):
             self._json({"error": "请求需要来自本机页面。"}, 403)
             return True
 
-        def do_POST(self):
+        def _do_POST(self):
             p = urlparse(self.path).path
             if not self._admit() or self._refuse_foreign():
                 return None
@@ -826,6 +871,9 @@ def make_handler(app: App):
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
             if p == "/api/restart":
+                busy = busy_tasks(app)
+                if busy and body.get("force") is not True:  # the page asks first: a restart cuts these off
+                    return self._json({"error": "还有任务没完成，现在重启会中断它们。", "busy": busy}, 409)
                 self._json({"ok": True})
                 threading.Thread(target=restart_in_place, daemon=True).start()
                 return None
@@ -851,6 +899,11 @@ def make_handler(app: App):
                                       "source": str(body.get("source") or "")[:20],
                                       "rec": str(body.get("rec") or "")[:40]})
                 return self._json(speaking.overview())
+            if p in ("/api/speaking/feedback", "/api/writing/mark", "/api/graded/generate"):
+                try:
+                    load_settings()
+                except ValueError as error:  # settings.json is damaged
+                    return self._json({"error": str(error)}, 500)
             if p == "/api/speaking/feedback":
                 settings = load_settings()
                 native = i18n.load()["native"]
@@ -1114,7 +1167,7 @@ def make_handler(app: App):
                 return self._json(entry)
             return self._json({"error": "not found"}, 404)
 
-        def do_DELETE(self):
+        def _do_DELETE(self):
             p = unquote(urlparse(self.path).path)
             if not self._admit() or self._refuse_foreign():
                 return None
@@ -1135,7 +1188,8 @@ def make_handler(app: App):
                 return self._json({"ok": True}) if ok else self._json({"error": "not found"}, 404)
             if p.startswith("/api/video/"):
                 vid = p.rsplit("/", 1)[1]
-                if SAFE_ID.match(vid) and (LIBRARY_DIR / vid).is_dir():
+                # only a video folder (it has data.json): never speaking/, writing/, kept/ or meanings/
+                if SAFE_ID.match(vid) and (LIBRARY_DIR / vid / "data.json").is_file():
                     # mistakes and saved words keep their sentence and its sound
                     with _dictation_lock, _vocab_lock:
                         try:

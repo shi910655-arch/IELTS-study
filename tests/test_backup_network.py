@@ -1,7 +1,6 @@
 """Backups (export, restore, folder backups) and phone access over the LAN (the access key gate)."""
 import json
 import threading
-import time
 import zipfile
 from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
@@ -110,7 +109,7 @@ def test_phone_needs_the_key(lan_server):
     base, port, token = lan_server
     host = {"Host": f"192.168.1.84:{port}"}
     assert call(base + "/api/sidebar", headers=host)[0] == 403
-    assert call(base + f"/vocab?key=wrong", headers=host)[0] == 403
+    assert call(base + "/vocab?key=wrong", headers=host)[0] == 403
     with_cookie = {**host, "Cookie": f"ielts_key={token}"}
     assert call(base + "/api/settings", headers=with_cookie)[0] == 403  # API keys stay on the computer
     status, _, _ = call(base + "/api/shutdown", "POST", {**with_cookie, "Origin": f"http://192.168.1.84:{port}"}, b"{}")

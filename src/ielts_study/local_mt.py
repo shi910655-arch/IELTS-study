@@ -82,7 +82,13 @@ def _download() -> None:
     from huggingface_hub import constants, snapshot_download
 
     cache = Path(constants.HF_HUB_CACHE) / f"models--{MODEL['repo'].replace('/', '--')}"
-    had_cache = cache.exists()
+    # Whether the originals were on this computer before the app first fetched them. A marker records that the
+    # app started the download, so a retry after an interruption (restart, sleep, lost network) still removes them.
+    marker = MODELS_DIR / ".hy-mt-download"
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    if not cache.exists():
+        marker.touch()
+    had_cache = cache.exists() and not marker.exists()
     total = MODEL["download_gb"] * 1e9
     done = threading.Event()
 
@@ -117,6 +123,7 @@ def _download() -> None:
         tmp.rename(target)
         if not had_cache:
             shutil.rmtree(cache, ignore_errors=True)  # 16 GB of originals no longer needed
+        marker.unlink(missing_ok=True)
         with _state_lock:
             _state.update(status="", percent=100, error="")
     except Exception as error:  # noqa: BLE001 - reported in Settings

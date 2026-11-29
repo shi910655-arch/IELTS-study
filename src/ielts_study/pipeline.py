@@ -67,12 +67,23 @@ class Job:
         }
 
 
+def clean_staging() -> None:
+    """Imports cut off by a restart, a crash or a power cut leave their half-downloaded video in
+    LIBRARY_DIR/.import-*. Nothing is importing yet when the server starts, so they can go."""
+    import shutil
+
+    for d in LIBRARY_DIR.glob(".import-*") if LIBRARY_DIR.is_dir() else []:
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class Pipeline:
     def __init__(self, dictionary):
         self.dic = dictionary
         self.jobs: dict[str, Job] = {}
         self._jobs_lock = threading.Lock()
         self._run_lock = threading.Lock()  # one heavy job at a time
+        clean_staging()
 
     def submit(self, url: str, quality: str = "720", overwrite: bool = False) -> Job:
         url = url.strip()
@@ -199,7 +210,8 @@ class Pipeline:
                 staged_video = staging / "ready"
 
                 self._set(job, "download")
-                video, sub = media.download(job.url, staged_video, job.quality, log, lambda p: setattr(job, "percent", p))
+                video, sub = media.download(job.url, staged_video, job.quality, log, lambda p: setattr(job, "percent", p),
+                                            info=info)
 
                 self._set(job, "transcribe")
                 cues, source = media.get_cues(video, sub, log, lambda p: setattr(job, "percent", p))

@@ -182,7 +182,13 @@ async function checkVersion() {
   button.onclick = async () => {
     button.disabled = true;
     button.textContent = "正在重启…";
-    try { await api("/api/restart", { method: "POST" }); } catch { /* the server may already be going down */ }
+    try { await api("/api/restart", { method: "POST" }); } catch (error) {
+      if (error.status === 409) {  // an import or a download is still running: a restart would cut it off
+        const go = await confirmDialog(error.message, { detail: `正在进行：${error.busy.join(" · ")}`, ok: "仍然重启", danger: true });
+        if (!go) { button.disabled = false; button.textContent = "立即重启"; return; }
+        try { await api("/api/restart", { method: "POST", body: { force: true } }); } catch { /* going down */ }
+      } /* otherwise the server may already be going down */
+    }
     for (let i = 0; i < 60; i++) {
       await new Promise(resolve => setTimeout(resolve, 500));
       try { if (!(await api("/api/version")).stale) { location.reload(); return; } } catch { /* still starting */ }
@@ -211,7 +217,7 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || `请求失败 ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error || `请求失败 ${r.status}`), { status: r.status, busy: data.busy || [] });
   return data;
 }
 

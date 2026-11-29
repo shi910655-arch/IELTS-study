@@ -1417,5 +1417,14 @@
  "种句型。": ".",
  "可以试着用上：": "Try using: ",
  "去设置里配置 API": "Set up an API",
- "，就能按雅思四项标准打分、改用词和结构。": " to also get band scores on the four IELTS criteria and advice on words and structure."
+ "，就能按雅思四项标准打分、改用词和结构。": " to also get band scores on the four IELTS criteria and advice on words and structure.",
+ "还有任务没完成，现在重启会中断它们。": "Some tasks are still running. Restarting now will stop them.",
+ "正在进行：": "Running: ",
+ "仍然重启": "Restart anyway",
+ "导入、翻译或压缩视频": "Importing, translating or compressing a video",
+ "下载增强翻译模型": "Downloading the enhanced translation model",
+ "下载朗读模型": "Downloading the read-aloud model",
+ "下载语音识别模型": "Downloading the speech recognition model",
+ "请求的内容格式有误。": "The request was not in the expected format.",
+ "服务器出错：": "Server error: "
 }
