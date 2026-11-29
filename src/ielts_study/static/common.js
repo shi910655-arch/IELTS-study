@@ -780,3 +780,52 @@ function gradeHtml(result, hint = "") {
     ${result.extras.length ? `<div class="dict-extra">多写了：${result.extras.map(esc).join("、")}</div>` : ""}
     <div class="dict-legend"><span class="dw spell"><span>拼写</span></span><span class="dw wrong"><span>听错</span></span><span class="dw miss"><span>漏听</span></span></div>`;
 }
+
+// ---------------------------------------------------------------- grammar (offline checks, grammar.py)
+// marks: [{start, end, n, title}] as offsets into text; overlapping marks are skipped.
+function markedText(text, marks) {
+  let html = "", at = 0;
+  [...marks].sort((a, b) => a.start - b.start).forEach(m => {
+    if (m.start < at || m.end > text.length || m.end <= m.start) return;
+    html += esc(text.slice(at, m.start)) + `<mark class="fix-mark" title="${esc(m.title)}">${esc(text.slice(m.start, m.end))}<sup>${esc(m.n)}</sup></mark>`;
+    at = m.end;
+  });
+  return (html + esc(text.slice(at))).replace(/\n/g, "<br>");
+}
+// AI corrections quote the text: find each one in it, left to right, never inside another mark.
+function quoteMarks(text, corrections, prefix = "") {
+  const marks = [];
+  corrections.forEach((c, i) => {
+    const q = c.original || "";
+    if (!q) return;
+    let at = text.indexOf(q);
+    while (at >= 0 && marks.some(m => at < m.end && at + q.length > m.start)) at = text.indexOf(q, at + 1);
+    if (at >= 0) marks.push({ start: at, end: at + q.length, n: prefix + (i + 1), title: c.better });
+  });
+  return marks;
+}
+function fixHtml(f, n) {
+  const shown = f.original.trim();
+  return `<div class="fix"><span class="fix-type">${esc(f.typeName)}</span><s><sup>${esc(n)}</sup> ${esc(shown)}</s><b>${f.better ? esc(f.better) : `删去 ${esc(shown)}`}</b><span>${esc(f.why)}</span></div>`;
+}
+// The offline grammar check: findings marked in the text, then the sentence structures used.
+// skip: marks already shown (the AI's corrections), so the same spot isn't listed twice.
+function grammarHtml(text, findings, range, { title = "本地语法检查", skip = [], marked = true } = {}) {
+  const own = (findings || []).filter(f => !skip.some(m => f.start < m.end && f.end > m.start));
+  const marks = own.map((f, i) => ({ start: f.start, end: f.end, n: `G${i + 1}`, title: f.better || "删去" }));
+  const body = own.length
+    ? `${marked ? `<div class="write-marked">${markedText(text, marks)}</div>` : ""}
+       <div class="fix-list">${own.map((f, i) => fixHtml(f, `G${i + 1}`)).join("")}</div>`
+    : `<p class="muted">没有发现常见语法错误。</p>`;
+  return `<h4>${title}</h4>
+    <p class="muted">离线检查主谓一致、单复数、动词形式、时态、冠词和常见搭配，只标有把握的错误，所以不一定查得全。</p>
+    ${body}${range ? rangeHtml(range) : ""}`;
+}
+function rangeHtml(r) {
+  if (!r || !r.sentences) return "";
+  return `<h4>句型多样性</h4>
+    <p class="muted">${r.sentences} 句里有 ${Math.round(r.complexShare * 100)}% 是复合句，用到了 ${r.used}/${r.structures.length} 种句型。</p>
+    <div class="grammar-range">${r.structures.map(s => `
+      <span class="range-item${s.count ? " on" : ""}" title="${esc(s.example)}">${s.count ? "✓" : "·"} ${esc(s.name)}${s.count ? ` ×${s.count}` : ""}</span>`).join("")}</div>
+    ${r.missing.length ? `<p class="muted">可以试着用上：${r.structures.filter(s => !s.count).map(s => `${esc(s.name)}（${esc(s.example)}）`).join("；")}</p>` : ""}`;
+}

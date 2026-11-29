@@ -110,6 +110,12 @@ def mark(kind: str, prompt: str, essay: str, settings, lang: str, chart: dict | 
             "structure": str(reply.get("structure", ""))[:2000], "rewrite": str(reply.get("rewrite", ""))[:MAX_CHARS]}
 
 
+def local_result() -> dict:
+    """A marking without the API: no bands, only what the offline grammar check adds (server.py)."""
+    return {"local": True, "overall": None, "criteria": [], "summary": "", "strengths": [], "improve": [],
+            "corrections": [], "vocabulary": [], "structure": "", "rewrite": ""}
+
+
 # ------------------------------------------------------------------ saved essays
 
 def save(entry: dict) -> dict:

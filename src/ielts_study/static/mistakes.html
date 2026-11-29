@@ -13,10 +13,11 @@
     <header class="hero page-heading">
       <div>
         <h1>错句本</h1>
-        <p>听写低于 90% 的句子都在这里，可以直接在这一页重练，到 90% 以上会自动移出。删除视频后，错句和原声会保留。</p>
+        <p>听写低于 90% 的句子都在这里，可以直接在这一页重练，到 90% 以上会自动移出。删除视频后，错句和原声会保留。作文和口语里查出语法错误的句子也会放进来，按复习计划练习改错。</p>
       </div>
       <label class="btn mistakes-cover"><input type="checkbox" id="cover"> 遮住原文</label>
     </header>
+    <section id="grammar" class="mistake-group" hidden></section>
     <div id="groups"></div>
   </main>
 </div>
@@ -141,6 +142,55 @@ async function check(article) {
     refreshSidebar();
   } catch { toast("成绩没有保存成功"); }
 }
+
+// ---------------------------------------------------------------- grammar: rewrite the sentence correctly
+let grammarCards = [], grammarTotal = 0;
+function grammarCardHtml(c) {
+  return `<article class="grammar-card" data-g="${esc(c.id)}">
+    <div class="muted">${c.source === "speaking" ? "口语模考" : "作文"} · ${new Date(c.at * 1000).toLocaleDateString()} · ${c.fixes.map(f => esc(f.typeName)).join("、")}</div>
+    <div class="mistake-text">${esc(c.sentence)}</div>
+    <textarea spellcheck="false" aria-label="改正后的句子">${esc(c.sentence)}</textarea>
+    <div class="ops">
+      <button type="button" class="btn primary" data-gcheck>检查</button>
+      <button type="button" class="btn" data-ghint>提示</button>
+      <button type="button" class="iconbtn" data-gdel>删除</button>
+    </div>
+    <div class="grammar-result"></div>
+  </article>`;
+}
+function renderGrammar() {
+  const box = $("#grammar");
+  box.hidden = !grammarTotal;
+  if (!grammarTotal) return;
+  box.innerHTML = `<div class="section-h"><h2>语法改错</h2><span class="muted">今天要练 ${grammarCards.length} 句 · 一共 ${grammarTotal} 句</span></div>
+    <p class="muted">把句子改对再点检查。改对的句子会隔几天再出现，改错的 10 分钟后再来。</p>
+    <div class="vlist">${grammarCards.length ? grammarCards.map(grammarCardHtml).join("") : `<p class="muted">今天的句子都练完了。</p>`}</div>`;
+}
+$("#grammar").addEventListener("click", async e => {
+  const card = e.target.closest("[data-g]");
+  if (!card) return;
+  const c = grammarCards.find(x => x.id === card.dataset.g), out = $(".grammar-result", card);
+  if (e.target.closest("[data-ghint]")) {
+    out.innerHTML = `<div class="fix-list">${c.fixes.map(f => `<div class="fix"><span class="fix-type">${esc(f.typeName)}</span><s>${esc(f.original.trim())}</s><span>${esc(f.why)}</span></div>`).join("")}</div>`;
+  } else if (e.target.closest("[data-gcheck]")) {
+    const typed = $("textarea", card).value.trim();
+    try {
+      const r = await api("/api/grammar/answer", { method: "POST", body: { id: c.id, typed } });
+      out.innerHTML = r.right
+        ? `<p class="good-text">改对了。下次复习：${new Date(r.next * 1000).toLocaleDateString()}</p>`
+        : `<p class="bad-text">还不对${r.left.length ? `，这里还有问题：${r.left.map(esc).join("、")}` : ""}。参考改法：</p><p><b>${esc(r.corrected)}</b></p>
+           <div class="fix-list">${c.fixes.map(f => fixHtml(f, "")).join("")}</div>`;
+    } catch (err) { out.innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+  } else if (e.target.closest("[data-gdel]") && await confirmDialog("从错句本删除这句吗？", { ok: "删除", danger: true })) {
+    await api(`/api/grammar/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+    grammarCards = grammarCards.filter(x => x.id !== c.id); grammarTotal -= 1;
+    renderGrammar();
+  }
+});
+api("/api/grammar").then(g => {
+  grammarCards = g.due; grammarTotal = g.total; renderGrammar();
+  if (location.hash === "#grammar" && grammarTotal) $("#grammar").scrollIntoView();
+}).catch(() => {});
 
 $("#cover").addEventListener("change", e => document.body.classList.toggle("cover-answers", e.target.checked));
 document.addEventListener("click", e => {

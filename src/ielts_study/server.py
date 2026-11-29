@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlpars
 from .config import HOST, LIBRARY_DIR, PORT, STATIC_DIR
 from .dictionary import Dictionary
 from .pipeline import Pipeline, ensure_annotation, list_library
-from . import asr, backup, goals, graded, i18n, keep, languages, local_mt, placement, plan, reading, review, network, speaking, tts, usage, wordbook, words, writing
+from . import asr, backup, goals, graded, grammar, i18n, keep, languages, local_mt, placement, plan, reading, review, network, speaking, tts, usage, wordbook, words, writing
 from .settings import delete_provider, load_settings, save_settings, settings_from
 
 _vocab_lock = words._lock  # held while a deleted video's sentences are kept for its words
@@ -254,7 +254,8 @@ LOCAL_ONLY = ("/api/settings", "/api/usage", "/api/localmt", "/api/asr", "/api/n
 # language. Everything else is interface text and follows the interface language.
 CONTENT_PATHS = ("/api/video/", "/api/reading", "/api/lookup", "/api/vocab", "/api/sentences", "/api/mistakes", "/api/dictation/",
                  "/api/library", "/api/home", "/api/sidebar", "/api/review", "/api/placement/check",
-                 "/api/placement/result", "/api/profile", "/api/wordbook", "/api/speaking", "/api/writing")
+                 "/api/placement/result", "/api/profile", "/api/wordbook", "/api/speaking", "/api/writing",
+                 "/api/grammar")
 UI_KEYS = {"error", "preview", "stageLabel", "log", "bookTitle", "bookDesc", "bookLevel"}  # interface text inside content responses
 
 
@@ -558,6 +559,8 @@ def make_handler(app: App):
             if p.startswith("/api/speaking/rec/"):
                 path = speaking.recording_path(p.rsplit("/", 1)[1])
                 return self._file(path) if path else self._json({"error": "not found"}, 404)
+            if p == "/api/grammar":
+                return self._json(grammar.overview(i18n.load()["native"]))
             if p == "/api/writing":
                 return self._json({"tasks": writing.tasks(), "history": writing.history(), "hasApi": api_ready(),
                                    "minWords": writing.MIN_WORDS})
@@ -850,8 +853,7 @@ def make_handler(app: App):
                 return self._json(speaking.overview())
             if p == "/api/speaking/feedback":
                 settings = load_settings()
-                if settings.engine != "api":
-                    return self._json({"error": "口语评分需要先在设置里配置 API。"}, 400)
+                native = i18n.load()["native"]
                 try:
                     part = int(body.get("part") or 1)
                     stats = body.get("stats") if isinstance(body.get("stats"), dict) else {}
@@ -859,19 +861,33 @@ def make_handler(app: App):
                     transcript = str(body.get("transcript") or "").strip()[:6000]
                     if len(transcript.split()) < 3:
                         return self._json({"error": "录音里没有识别到足够的英文。"}, 400)
-                    result = speaking.feedback(part, question, transcript, stats, settings, i18n.load()["native"])
+                    if settings.engine == "api":
+                        result = speaking.feedback(part, question, transcript, stats, settings, native)
+                    else:  # no API: the offline grammar check only, no bands
+                        result = {"local": True, "overall": None, "criteria": [], "summary": "", "strengths": [],
+                                  "improve": [], "corrections": [], "vocabulary": []}
                 except (ValueError, TypeError):
                     return self._json({"error": "bad request"}, 400)
                 except RuntimeError as error:
                     return self._json({"error": str(error)}, 502)
+                found = grammar.check(transcript, native, spoken=True)
+                result["grammar"], result["range"] = found, grammar.grammar_range(transcript, native)
+                grammar.record(transcript, found, "speaking")
                 entry = speaking.add_history({"kind": "test", "part": part, "question": question,
                                               "transcript": transcript, "stats": stats, "result": result,
                                               "rec": str(body.get("rec") or "")[:40]})
                 return self._json(entry)
+            if p == "/api/grammar/check":
+                text = str(body.get("text") or "")[:20_000]
+                native = i18n.load()["native"]
+                return self._json({"grammar": grammar.check(text, native, spoken=body.get("spoken") is True),
+                                   "range": grammar.grammar_range(text, native)})
+            if p == "/api/grammar/answer":
+                result = grammar.answer(str(body.get("id") or ""), str(body.get("typed") or "")[:2000], i18n.load()["native"])
+                return self._json(result) if result else self._json({"error": "not found"}, 404)
             if p == "/api/writing/mark":
                 settings = load_settings()
-                if settings.engine != "api":
-                    return self._json({"error": "作文批改需要先在设置里配置 API。"}, 400)
+                native = i18n.load()["native"]
                 essay = str(body.get("essay") or "").strip()
                 found = writing.find_task(str(body.get("taskId") or ""))
                 kind, task = found if found else (str(body.get("kind") or "task2"), {})
@@ -884,10 +900,16 @@ def make_handler(app: App):
                     return self._json({"error": "作文太短了，至少写 40 个词再批改。"}, 400)
                 if len(essay) > writing.MAX_CHARS:
                     return self._json({"error": "作文太长了。"}, 400)
-                try:
-                    result = writing.mark(kind, prompt, essay, settings, i18n.load()["native"], task.get("chart"))
-                except RuntimeError as error:
-                    return self._json({"error": str(error)}, 502)
+                if settings.engine == "api":
+                    try:
+                        result = writing.mark(kind, prompt, essay, settings, native, task.get("chart"))
+                    except RuntimeError as error:
+                        return self._json({"error": str(error)}, 502)
+                else:  # no API: the offline grammar check only, no bands
+                    result = writing.local_result()
+                found = grammar.check(essay, native)
+                result["grammar"], result["range"] = found, grammar.grammar_range(essay, native)
+                grammar.record(essay, found, "writing", writing.word_count(essay))
                 seconds = body.get("seconds")
                 entry = writing.save({"kind": kind, "taskId": task.get("id", ""), "prompt": prompt,
                                       "chart": task.get("chart"), "essay": essay, "words": writing.word_count(essay),
@@ -1102,6 +1124,9 @@ def make_handler(app: App):
             if p.startswith("/api/sentences/"):
                 ok = words.remove_sentence(p.rsplit("/", 1)[1])
                 return self._json({"ok": True}) if ok else self._json({"error": "not found"}, 404)
+            if p.startswith("/api/grammar/"):
+                ok = grammar.delete_card(p.rsplit("/", 1)[1])
+                return self._json({"ok": ok}, 200 if ok else 404)
             if p.startswith("/api/writing/"):
                 ok = writing.delete(p.rsplit("/", 1)[1])
                 return self._json({"ok": True}) if ok else self._json({"error": "not found"}, 404)

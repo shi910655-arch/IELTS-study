@@ -15,3 +15,11 @@ def _standard_offline_engine(monkeypatch):
     from ielts_study import local_mt
 
     monkeypatch.setattr(local_mt, "ready", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def _grammar_book(tmp_path, monkeypatch):
+    """Grammar mistakes from tests go to a temporary file, never to library/grammar.json."""
+    from ielts_study import grammar
+
+    monkeypatch.setattr(grammar, "BOOK_PATH", tmp_path / "grammar.json")

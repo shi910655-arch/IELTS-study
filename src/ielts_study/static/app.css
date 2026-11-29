@@ -1111,3 +1111,18 @@ mark.cloze-answer { padding: 0 3px; border-radius: 5px; background: var(--word-b
   .goal-card-icon { width: 20px; height: 20px; font-size: 12px; }
   .goal-card :is(.goal-card-line, .goal-card-bar, .goal-card-meta) { display: none; }
 }
+
+/* offline grammar check */
+.fix-type { justify-self: start; padding: 0 8px; border-radius: 999px; background: var(--chip, color-mix(in srgb, var(--muted) 14%, transparent)); color: var(--muted); font-size: 12px; line-height: 20px; }
+.grammar-range { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.range-item { padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 13px; }
+.range-item.on { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--border)); }
+.grammar-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.grammar-stat { display: grid; gap: 2px; min-width: 120px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.grammar-stat b { font-size: 14px; }
+.grammar-stat span { color: var(--muted); font-size: 12px; }
+.grammar-stat .down { color: var(--good); }
+.grammar-stat .up { color: var(--bad); }
+.grammar-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.grammar-card textarea { width: 100%; min-height: 64px; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg, transparent); color: inherit; box-sizing: border-box; }
+.grammar-card .ops { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

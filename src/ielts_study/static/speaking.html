@@ -373,8 +373,8 @@ function renderAnswer() {
     <p class="speak-transcript">${esc(a.text || "（没有识别到英文）")}</p>
     ${statsHtml(a.stats)}
     <div class="speak-actions">
-      ${info.hasApi ? `<button type="button" class="btn primary" id="getFeedback"${enough ? "" : " disabled"}>AI 评分和修改建议</button>`
-        : `<span class="muted">按雅思四项标准评分需要先<a href="/settings/services#translation">配置 API</a>。</span>`}
+      <button type="button" class="btn primary" id="getFeedback"${enough ? "" : " disabled"}>${info.hasApi ? "AI 评分和修改建议" : "本地语法检查"}</button>
+      ${info.hasApi ? "" : `<span class="muted">按雅思四项标准评分需要先<a href="/settings/services#translation">配置 API</a>。</span>`}
       ${question.part === 2 ? `<button type="button" class="btn" id="toPart3">接着练这个话题的 Part 3</button>` : ""}
     </div>
     <div id="feedback"></div>`;
@@ -389,22 +389,26 @@ function renderAnswer() {
 async function getFeedback() {
   const btn = $("#getFeedback");
   btn.disabled = true;
-  btn.textContent = "正在评分，大约需要半分钟…";
+  btn.textContent = info.hasApi ? "正在评分，大约需要半分钟…" : "正在检查…";
   try {
     const entry = await api("/api/speaking/feedback", { method: "POST", body: {
       part: lastAnswer.part, question: lastAnswer.question, transcript: lastAnswer.text, stats: lastAnswer.stats, rec: lastAnswer.rec } });
     btn.remove();
-    $("#feedback").innerHTML = feedbackHtml(entry.result);
+    $("#feedback").innerHTML = feedbackHtml(entry.result, entry.transcript);
     bindSample($("#feedback"));
   } catch (e) {
     btn.disabled = false;
-    btn.textContent = "AI 评分和修改建议";
+    btn.textContent = info.hasApi ? "AI 评分和修改建议" : "本地语法检查";
     $("#feedback").innerHTML = `<p class="err">${esc(e.message)}</p>`;
   }
 }
 function band(b) { return b == null ? "–" : Number(b).toFixed(1); }
-function feedbackHtml(r) {
+function feedbackHtml(r, transcript = "") {
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const local = r.grammar ? grammarHtml(transcript, r.grammar, r.range, {
+    title: r.local ? "本地语法检查" : "本地语法检查（AI 没提到的）", skip: quoteMarks(transcript, r.corrections || []) })
+    + (r.grammar.length ? `<p><a class="btn" href="/mistakes#grammar">去错句本练习改这些句子</a></p>` : "") : "";
+  if (r.local) return `<p class="muted">没有配置 API，所以只做了本地语法检查，不估分。识别出的文字本身可能有误，标出的地方请对照录音判断。</p>${local}`;
   return `
     <div class="band-head"><b>${band(r.overall)}</b><span>估计总分</span></div>
     <div class="band-grid">${r.criteria.map(c => `
@@ -416,7 +420,8 @@ function feedbackHtml(r) {
       <div class="fix"><s>${esc(c.original)}</s><b>${esc(c.better)}</b><span>${esc(c.why)}</span></div>`).join("")}</div>` : ""}
     ${r.vocabulary.length ? `<h4>换个更好的说法</h4><div class="fix-list">${r.vocabulary.map(c => `
       <div class="fix"><s>${esc(c.instead)}</s><b>${esc(c.try)}</b><span>${esc(c.why)}</span></div>`).join("")}</div>` : ""}
-    ${r.sample ? `<h4>参考回答 <button type="button" class="btn sample-say">▶ 朗读</button></h4><p class="speak-sample">${esc(r.sample)}</p>` : ""}`;
+    ${r.sample ? `<h4>参考回答 <button type="button" class="btn sample-say">▶ 朗读</button></h4><p class="speak-sample">${esc(r.sample)}</p>` : ""}
+    ${local}`;
 }
 function bindSample(root) {
   $(".sample-say", root)?.addEventListener("click", () => speak($(".speak-sample", root).textContent, 0.95));
@@ -436,7 +441,7 @@ function renderHistory() {
     <button type="button" class="speak-history-item" data-i="${i}">
       <b>${band(t.result?.overall)}</b>
       <span><span class="muted">Part ${t.part} · ${new Date(t.at * 1000).toLocaleDateString()}</span>${esc(t.question)}</span>
-    </button>`).join("") : `<p class="muted">还没有评过分的模考回答。在「口语模考」里答一题，再点「AI 评分」。</p>`;
+    </button>`).join("") : `<p class="muted">还没有评过分的模考回答。在「口语模考」里答一题，再点「AI 评分」或「本地语法检查」。</p>`;
 }
 function renderPartTabs() { $$("#partTabs .btn").forEach(b => b.classList.toggle("on", Number(b.dataset.part) === part)); }
 function showTab(id) {
@@ -483,7 +488,7 @@ $("#testHistory").addEventListener("click", e => {
   const t = info.tests[Number(b.dataset.i)];
   $("#historyDetail").innerHTML = `<h3>Part ${t.part} · ${esc(t.question)}</h3>
     ${t.rec ? `<audio controls preload="none" src="/api/speaking/rec/${encodeURIComponent(t.rec)}"></audio>` : ""}
-    <p class="speak-transcript">${esc(t.transcript)}</p>${t.stats?.wpm != null ? statsHtml({ unclear: [], ...t.stats }) : ""}${feedbackHtml(t.result)}`;
+    <p class="speak-transcript">${esc(t.transcript)}</p>${t.stats?.wpm != null ? statsHtml({ unclear: [], ...t.stats }) : ""}${feedbackHtml(t.result, t.transcript)}`;
   bindSample($("#historyDetail"));
   $("#historyDetail").scrollIntoView({ behavior: "smooth", block: "start" });
 });
