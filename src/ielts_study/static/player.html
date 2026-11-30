@@ -139,12 +139,16 @@ function setCurrent(i) {
   const caption = $("#capEn");
   const layered = glossOn && interlinearFor(c, data.translator);
   caption.classList.toggle("interlinear", layered);
-  caption.innerHTML = layered ? renderInterlinear(c.text, visibleMarks(c), c.gl, c.seg) : renderMarked(c.text, visibleMarks(c));
+  // offline phrase pairs cover only the phrases the model is sure of: no dictionary words in the gaps
+  caption.classList.toggle("partial", layered && !!c.segPartial);
+  caption.innerHTML = layered ? renderInterlinear(c.text, visibleMarks(c), c.segPartial ? [] : c.gl, c.seg, !!c.segPartial) : renderMarked(c.text, visibleMarks(c));
   // one Chinese line only: when each phrase shows its Chinese, the whole-sentence translation is left out
-  $("#capZh").textContent = layered ? "" : zhText(c);
-  $("#capZh").hidden = layered;
-  $("#capZh").toggleAttribute("data-low", !layered && !!c.zhLow);
-  $("#capZh").title = !layered && c.zhLow ? ZH_LOW : "";
+  // (partial offline pairs keep it)
+  const sentence = !layered || c.segPartial;
+  $("#capZh").textContent = sentence ? zhText(c) : "";
+  $("#capZh").hidden = !sentence;
+  $("#capZh").toggleAttribute("data-low", sentence && !!c.zhLow);
+  $("#capZh").title = sentence && c.zhLow ? ZH_LOW : "";
   renderNotes();
   spokenK = -1;
   updateSpoken();

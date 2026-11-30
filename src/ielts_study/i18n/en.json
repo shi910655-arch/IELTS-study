@@ -1477,5 +1477,9 @@
  "· AI 出题": "· written by AI",
  "· 答对": "· correct:",
  "· 正确答案：": "· answer: ",
- "· 问题": "· question"
+ "· 问题": "· question",
+ "本地翻译（整句，有把握的短语也对照）": "Offline translation (whole sentences, plus the phrases it is sure of)",
+ "，按整句翻译；装了增强翻译模型时，有把握的短语也会标出中文。第一次用这种语言时会先下载它的离线翻译模型。": ", sentence by sentence. With the enhanced translation model installed, the phrases it is sure of get their own translation too. The first time a language is used, its offline model is downloaded first.",
+ "本地模型对照短语：": "Pairing phrases with the offline model: ",
+ "短语对照出错，只保留整句翻译。": "Phrase pairing failed; keeping the sentence translations."
 }

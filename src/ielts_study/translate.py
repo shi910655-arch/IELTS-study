@@ -806,19 +806,35 @@ def _translate_batch_with_retry(lines: list[str], settings: TranslationSettings,
 
 def _translate_local(cues: list[dict], progress=None, done: int = 0, total: int | None = None,
                      lang: str = "zh-CN", log=lambda msg: None, keep: bool = False) -> None:
-    """keep: the cues already hold translations in `lang`; a line that fails now keeps the one it had."""
+    """keep: the cues already hold translations in `lang`; a line that fails now keeps the one it had.
+
+    With the enhanced model, the lines then get the phrase pairs it is sure of (pairs.py): the sentences take the
+    first 40% of the progress bar, the phrases the rest."""
+    from . import pairs
+
     total = total or max(1, len(cues))
-    report = (lambda p: progress((done + p * len(cues)) / total)) if progress else None
+    with_pairs = pairs.available(lang)
+    share = 0.4 if with_pairs else 1.0
+    report = (lambda p: progress((done + p * share * len(cues)) / total)) if progress else None
     results = translate_local([c["text"] for c in cues], lang, report, log)
+    updated = []
     for c, (text, low) in zip(cues, results):
         if keep and not text and c.get("zh"):
             continue  # a failed retranslation never wipes out a translation that worked
-        c.pop("seg", None)  # phrase chunks only come from the API
+        c.pop("seg", None)  # the API's phrase chunks belong to the API's translation
+        c.pop("segPartial", None)
         c["zh"] = text
+        updated.append(c)
         if low:
             c["zhLow"] = True  # the player marks it: probably a wrong translation
         else:
             c.pop("zhLow", None)
+    if with_pairs:
+        rest = (lambda p: progress((done + (share + p * (1 - share)) * len(cues)) / total)) if progress else None
+        try:
+            pairs.fill(updated, lang, rest, log)
+        except Exception as error:  # noqa: BLE001 - the sentence translations are done; phrases are extra
+            log(f"⚠ 短语对照出错，只保留整句翻译。 | {type(error).__name__}")
 
 
 def translate_cues(cues: list[dict], progress=None, *, settings: TranslationSettings | None = None,
@@ -837,6 +853,7 @@ def translate_cues(cues: list[dict], progress=None, *, settings: TranslationSett
         for c in cues:
             c["zh"] = ""
             c.pop("seg", None)
+            c.pop("segPartial", None)
             c.pop("zhLow", None)
         return "none"
     if not (settings and settings.engine == "api"):
@@ -886,6 +903,7 @@ def translate_cues(cues: list[dict], progress=None, *, settings: TranslationSett
             for cue, (translation, chunks) in zip(batch, result, strict=True):
                 cue["zh"] = translation
                 cue["seg"] = align_chunks(cue["text"], chunks, lang)
+                cue.pop("segPartial", None)
                 cue.pop("zhLow", None)
             api_batches += 1
             continue

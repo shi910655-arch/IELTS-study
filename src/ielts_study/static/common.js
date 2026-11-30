@@ -272,7 +272,8 @@ function zhLowAttrs(c) { return c.zhLow ? ` data-low title="${esc(ZH_LOW)}"` : "
 const ZH_MISSING = "（这句没有译出）";
 function zhText(c) { return c.zh || (c.zhLow ? ZH_MISSING : ""); }
 
-function renderInterlinear(text, marks = [], gloss = [], seg = []) {
+// partial: offline pairs (pairs.py) cover only some phrases; the other words take no second row
+function renderInterlinear(text, marks = [], gloss = [], seg = [], partial = false) {
   gloss = gloss || []; seg = seg || [];
   const matches = [...text.matchAll(WORD_RE)];
   const sortedMarks = [...marks].sort((a, b) => a.s - b.s);
@@ -302,7 +303,8 @@ function renderInterlinear(text, marks = [], gloss = [], seg = []) {
       else { group = { html: esc(rest), zh: "", id: `x${k}` }; groups.push(group); }
     }
   });
-  return groups.map(g => `<span class="ic${g.phrase ? " ic-phrase" : ""}"><span class="ic-en">${g.html}</span>` +
+  return groups.map(g => partial && !g.zh ? `<span class="ic ic-bare"><span class="ic-en">${g.html}</span></span>` :
+    `<span class="ic${g.phrase ? " ic-phrase" : ""}"><span class="ic-en">${g.html}</span>` +
     `<span class="ic-zh"${g.zh ? ` title="${g.phrase ? SOURCE_PHRASE : SOURCE_DICT}"` : ""}>${g.zh ? esc(g.zh) : "&nbsp;"}</span></span>`).join("");
 }
 
@@ -508,7 +510,7 @@ async function toggleSaved(btn, cue, source) {
 const MODEL_NAMES = { "deepseek-flash": "DeepSeek V4.1 Flash", "deepseek-v4-flash": "DeepSeek V4.1 Flash", "deepseek-v4-pro": "DeepSeek V4 Pro" };
 function translationLabel(translator, model, aligned) {
   if (translator === "none") return "英文释义";  // English-only learners: nothing is translated
-  if (!translator || translator === "local") return "本地翻译（整句，点单词查词典）";
+  if (!translator || translator === "local") return aligned ? "本地翻译（整句，有把握的短语也对照）" : "本地翻译（整句，点单词查词典）";
   const name = MODEL_NAMES[model] || model || "API";
   return `${name} ${aligned ? "短语对照 · 其余单词用词典释义" : "翻译"}${translator === "api+local" ? "（部分改用本地）" : ""}`;
 }
@@ -549,7 +551,7 @@ async function confirmRetranslate(count, what) {
     ? "改为只用英文释义，不翻译字幕。"
     : settings.engine === "api"
       ? `用 ${settings.model} 翻译成${target}，并按单词、短语对照。\n会按服务商价格计费。`
-      : `用本地离线翻译翻成${target}（没有短语对照）。第一次用这种语言时会先下载它的离线翻译模型。`;
+      : `用本地离线翻译翻成${target}，按整句翻译；装了增强翻译模型时，有把握的短语也会标出中文。第一次用这种语言时会先下载它的离线翻译模型。`;
   return confirmDialog(`重新翻译${what}的 ${count} 句？`, { detail: how, ok: "重新翻译" });
 }
 

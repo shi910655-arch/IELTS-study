@@ -44,14 +44,14 @@ function render() {
   const enHtml = c => {
     const marks = marksOn ? visibleMarks(c) : [];
     const layered = zhOn && interlinearFor(c, data.translator);
-    return `<span class="sent-en${layered ? " interlinear" : ""}">${layered ? renderInterlinear(c.text, marks, c.gl, c.seg) : renderMarked(c.text, marks)}</span>`;
+    return `<span class="sent-en${layered ? " interlinear" : ""}${layered && c.segPartial ? " partial" : ""}">${layered ? renderInterlinear(c.text, marks, c.segPartial ? [] : c.gl, c.seg, !!c.segPartial) : renderMarked(c.text, marks)}</span>`;
   };
   body.classList.toggle("labelled", quizLabels());
   body.innerHTML = paragraphs.filter(Boolean).map(sents => `<div class="para" id="p${sents[0].p}" data-label="${paraLetter(sents[0].p)}">${sents.map(c => `
     <span class="sent" id="s${c.i}" data-i="${c.i}">${enHtml(c)}` +
       `<button type="button" class="sent-tr" data-tr="${c.i}" title="看这一句的中文">译</button>` + sentenceButton(c.text, c.i) +
       // one Chinese line only: when the phrases already carry their Chinese, skip the whole-sentence translation
-      (zhOn && interlinearFor(c, data.translator) ? "" : `<span class="sent-zh"${zhLowAttrs(c)}>${esc(zhText(c))}</span>`) +
+      (zhOn && interlinearFor(c, data.translator) && !c.segPartial ? "" : `<span class="sent-zh"${zhLowAttrs(c)}>${esc(zhText(c))}</span>`) +
       `</span>`).join(" ")}</div>`).join("");
   $("#zhBtn").setAttribute("aria-pressed", zhOn);
   $("#zhBtn").classList.toggle("on", zhOn);

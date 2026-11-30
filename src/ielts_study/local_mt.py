@@ -138,28 +138,47 @@ def _prompt(text: str, lang: str) -> str:
     return f"Translate the following segment into {languages.english_name(lang)}, without additional explanation.\n\n{text}"
 
 
+def _context_prompt(context: str, text: str, lang: str) -> str:
+    """The model's prompt for translating a piece of a line, with the line as context (pairs.py)."""
+    if languages.is_chinese(lang):
+        return f"{context}\n参考上面的信息，把下面的文本翻译成中文，注意不需要翻译上文，也不要额外解释：\n{text}"
+    return (f"{context}\nRefer to the information above and translate the following text into "
+            f"{languages.english_name(lang)}, without translating the context or adding explanation.\n{text}")
+
+
 def translate(texts: list[str], lang: str = "zh-CN", progress=None) -> list[str]:
-    """Translate lines (no context: given its neighbours the model tends to translate them too). The model is
-    loaded for the call and released afterwards, so its memory is free while the app is idle."""
+    """Translate lines (no context: given its neighbours the model tends to translate them too)."""
+    return _generate([_prompt(t, lang) for t in texts], [min(512, 48 + 4 * len(t.split())) for t in texts], progress)
+
+
+def translate_phrases(items: list[tuple[str, str]], lang: str = "zh-CN", progress=None) -> list[str]:
+    """Translate (line, phrase) pairs: each phrase in the sense it has in its line."""
+    return _generate([_context_prompt(line, phrase, lang) for line, phrase in items],
+                     [16 + 3 * len(phrase.split()) for _, phrase in items], progress)
+
+
+def _generate(prompts: list[str], limits: list[int], progress=None) -> list[str]:
+    """Run the prompts in batches. The model is loaded for the call and released afterwards, so its memory is free
+    while the app is idle."""
     from mlx_lm import batch_generate, load
     from mlx_lm.sample_utils import make_sampler
 
     import mlx.core as mx
 
+    if not prompts:
+        return []
     with _model_lock:
         model, tokenizer = load(str(model_dir()))
         greedy = make_sampler(temp=0.0)
         out: list[str] = []
         try:
-            for start in range(0, len(texts), BATCH):
-                chunk = texts[start:start + BATCH]
-                prompts = [tokenizer.apply_chat_template([{"role": "user", "content": _prompt(t, lang)}],
-                                                         add_generation_prompt=True) for t in chunk]
-                limits = [min(512, 48 + 4 * len(t.split())) for t in chunk]
-                result = batch_generate(model, tokenizer, prompts, max_tokens=limits, sampler=greedy)
+            for start in range(0, len(prompts), BATCH):
+                chunk = [tokenizer.apply_chat_template([{"role": "user", "content": p}], add_generation_prompt=True)
+                         for p in prompts[start:start + BATCH]]
+                result = batch_generate(model, tokenizer, chunk, max_tokens=limits[start:start + BATCH], sampler=greedy)
                 out.extend(re.sub(r"\s+", " ", text).strip() for text in result.texts)
                 if progress:
-                    progress(min(start + BATCH, len(texts)) / len(texts))
+                    progress(min(start + BATCH, len(prompts)) / len(prompts))
         finally:
             del model
             mx.clear_cache()
