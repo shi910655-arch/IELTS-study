@@ -3,6 +3,17 @@ import pytest
 from ielts_study import usage
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _dictionary_database():
+    """The grammar rules look words up in data/ecdict.db, which is built from ecdict.csv the first time the
+    dictionary opens. Build it before any test, so results don't depend on which test runs first: on a fresh
+    checkout (CI) the grammar tests used to run before anything had opened the dictionary, and failed."""
+    from ielts_study import dictionary
+
+    if dictionary.CSV_PATH.exists():
+        dictionary.build_database(log=lambda *a: None)
+
+
 @pytest.fixture(autouse=True)
 def _usage_file(tmp_path, monkeypatch):
     """API usage from fake requests goes to a temporary file, never to data/api_usage.json."""
