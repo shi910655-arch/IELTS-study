@@ -1,32 +1,32 @@
-"""Phrase-by-phrase Chinese from the offline model, only where it is sure (the enhanced model, Chinese only).
+"""Phrase-by-phrase Chinese for offline translations (the enhanced model, Chinese only).
 
-The API returns each line's phrases with their Chinese. Asked for that, the local model (local_mt.py) only
-translates the whole line, so the phrases are found here instead:
+The API returns each line's phrases with their Chinese. The local model (local_mt.py) only translates whole lines,
+so here:
 
-1. spaCy splits the line into phrases: subject + verb group, preposition + noun phrase, and so on.
+1. spaCy splits the line into phrases: subject + verb group, preposition + noun phrase, and so on (phrases()).
 2. Each phrase with real content (a noun, adjective, number or a verb with its own meaning) is translated by the
    model with the whole line as context.
-3. A phrase is kept only when that translation appears, word for word and once, in the model's translation of
-   the whole line. The Chinese shown is then part of the sentence translation, so the two always agree.
+3. phrase_align.py gives each phrase the part of the line translation that belongs to it, using those
+   translations, the dictionary and a table of function words. A phrase it can't place stays blank.
 
-Everything else stays blank: function words, and every phrase the line's translation does not contain. Such
-cues carry "segPartial": the page shows the phrases it has and still shows the whole-line translation.
-Measured on 80 held-out subtitle lines (scored by hand): about 97% of the phrases shown were right, and about
-a third of the content phrases got Chinese. The rest of a line keeps the whole-sentence translation only.
+Such cues carry "segPartial": the page shows the phrases' Chinese and still shows the whole-line translation.
+Measured on 80 held-out lines: about 70% of the words get Chinese; 85 of 100 random phrases checked by hand were
+right (see phrase_align.py).
 """
 from __future__ import annotations
 
-import re
-
 from . import languages, local_mt
 
-HAN = re.compile(r"[一-鿿]")
 WEAK_VERBS = {"be", "have", "do", "get", "go", "make", "take", "let", "say", "will", "would", "can", "could",
               "should", "may", "might", "must", "shall"}
+# adverbs that say little on their own (they get no Chinese of their own); "frankly", "largely" do
+PLAIN_ADVERBS = {"so", "very", "really", "just", "also", "too", "then", "now", "here", "there", "not", "n't", "even",
+                 "only", "still", "already", "again", "ever", "never", "well", "actually", "basically", "literally",
+                 "maybe", "perhaps", "how", "when", "where", "why", "as", "more", "most", "much", "less", "quite",
+                 "pretty", "kind", "sort", "like", "right", "back", "out", "up", "down", "away", "yet", "else"}
 OBJECT_PRONOUNS = {"me", "you", "him", "her", "it", "us", "them"}
 IDIOMS = {("you", "know"), ("i", "mean"), ("kind", "of"), ("sort", "of"), ("of", "course"), ("as", "well"),
           ("at", "least"), ("a", "lot"), ("in", "fact"), ("so", "that"), ("such", "as")}
-ONE_PHRASE = re.compile(r"[一-鿿0-9A-Za-z·]+")  # "这样的安排/设置" is two answers, not one phrase
 
 
 def available(lang: str) -> bool:
@@ -103,61 +103,42 @@ def phrases(doc) -> list[tuple[int, int, bool]]:
     for a, b in groups:
         tokens = doc[ws[a][0]:ws[b][1] + 1]
         content = any(x.pos_ in ("NOUN", "PROPN", "ADJ", "NUM")
-                      or (x.pos_ == "VERB" and x.lemma_.lower() not in WEAK_VERBS) for x in tokens)
+                      or (x.pos_ == "VERB" and x.lemma_.lower() not in WEAK_VERBS)
+                      or (x.pos_ == "ADV" and x.lower_ not in PLAIN_ADVERBS) for x in tokens)
         out.append((tokens[0].idx, tokens[-1].idx + len(tokens[-1].text), content))
     return out
 
 
-def _tidy(text: str) -> str:
-    text = text.strip().strip("“”\"'「」").rstrip("。.!！")
-    return re.sub(r"…+$", "", text).strip()
+def _dictionary():
+    """The server's dictionary (wordbook keeps it), or a new one outside the server."""
+    from . import wordbook
 
+    if wordbook._dic is not None:
+        return wordbook._dic
+    from .dictionary import Dictionary
 
-def _leaked(raw: str, english: str) -> bool:
-    """The model translated the whole context line instead of the phrase."""
-    han = len(HAN.findall(raw))
-    return han > 3 * len(english.split()) + 4 or bool(re.search(r"[，。？！；：]", raw.strip("。")))
-
-
-def match(sentence_zh: str, found: list[tuple[int, int, str, str]]) -> list[dict]:
-    """[{"s", "e", "zh"}] from (start, end, English, model's translation of the phrase in context)."""
-    total = len(HAN.findall(sentence_zh))
-    claimed = []
-    for s, e, english, raw in found:
-        zh = _tidy(raw)
-        n = len(HAN.findall(zh))
-        if _leaked(raw, english) or n < 2 or not ONE_PHRASE.fullmatch(zh):
-            continue  # one character turns up anywhere by chance
-        if sentence_zh.count(zh) != 1 or n > 0.6 * total:
-            continue
-        at = sentence_zh.index(zh)
-        claimed.append({"s": s, "e": e, "zh": zh, "at": at, "end": at + len(zh)})
-    claimed.sort(key=lambda c: -(c["e"] - c["s"]))  # the longer English phrase keeps characters both want
-    kept = []
-    for c in claimed:
-        if all(c["end"] <= k["at"] or c["at"] >= k["end"] for k in kept):
-            kept.append(c)
-    return [{"s": c["s"], "e": c["e"], "zh": c["zh"]} for c in sorted(kept, key=lambda c: c["s"])]
+    return Dictionary(log=lambda *a: None)
 
 
 def fill(cues: list[dict], lang: str, progress=None, log=lambda msg: None) -> int:
-    """Give cues with a sentence translation their sure phrase pairs (seg + segPartial). Returns how many got some."""
+    """Give cues with a sentence translation their phrase pairs (seg + segPartial). Returns how many got some."""
+    from . import phrase_align
     from .annotate import nlp
 
     work = [c for c in cues if c.get("zh") and not c.get("zhLow")]
     if not work:
         return 0
     log(f"本地模型对照短语：{len(work)} 句…")
-    jobs = []  # (cue, start, end, English)
+    lines = []  # (cue, [(start, end, has content)])
     for c, doc in zip(work, nlp().pipe([c["text"] for c in work], batch_size=64)):
-        jobs += [(c, s, e, c["text"][s:e]) for s, e, content in phrases(doc) if content]
-    raw = local_mt.translate_phrases([(c["text"], english) for c, _, _, english in jobs], lang, progress)
-    by_cue: dict[int, list] = {}
-    for (c, s, e, english), zh in zip(jobs, raw):
-        by_cue.setdefault(id(c), []).append((s, e, english, zh))
+        lines.append((c, phrases(doc)))
+    jobs = [(c["text"], c["text"][s:e]) for c, found in lines for s, e, content in found if content]
+    raw = iter(local_mt.translate_phrases(jobs, lang, progress))
+    dic = _dictionary()
     paired = 0
-    for c in work:
-        seg = match(c["zh"], by_cue.get(id(c), []))
+    for c, found in lines:
+        with_ctx = [(s, e, content, next(raw) if content else None) for s, e, content in found]
+        seg = phrase_align.align(c["text"], c["zh"], with_ctx, dic)
         if seg:
             c["seg"], c["segPartial"] = seg, True
             paired += 1
