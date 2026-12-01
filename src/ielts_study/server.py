@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlpars
 from .config import HOST, LIBRARY_DIR, PORT, STATIC_DIR
 from .dictionary import Dictionary
 from .pipeline import Pipeline, ensure_annotation, list_library
-from . import asr, backup, goals, graded, grammar, i18n, keep, languages, local_mt, placement, plan, quiz, reading, review, network, speaking, tts, usage, wordbook, words, writing
+from . import asr, backup, goals, graded, grammar, i18n, keep, languages, local_mt, placement, plan, quiz, reading, review, wordplan, network, speaking, tts, usage, wordbook, words, writing
 from .settings import delete_provider, load_settings, save_settings, settings_from
 
 _vocab_lock = words._lock  # held while a deleted video's sentences are kept for its words
@@ -30,7 +30,8 @@ SETTINGS_GROUPS = ("study", "services", "playback", "appearance", "data")
 OLD_SETTINGS = {"/settings/download": "data#download", "/settings/storage": "data#storage",
                 "/settings/translation": "services#translation", "/settings/speech": "services#speech",
                 "/settings/devices": "data#devices", "/settings/backup": "data#backup"}
-MOVED = {**{old: f"/settings/{place}" for old, place in OLD_SETTINGS.items()}, "/level": "/goals"}
+MOVED = {**{old: f"/settings/{place}" for old, place in OLD_SETTINGS.items()}, "/level": "/goals",
+         "/wordbook": "/review", "/sentences": "/speaking#saved"}  # 词书 is in 今天's plan; 句子收藏 is a 跟读 source
 
 
 def load_vocab() -> list[dict]:
@@ -88,7 +89,8 @@ def list_mistakes() -> list[dict]:
     live = set()
     for d in LIBRARY_DIR.iterdir():
         records = _read_json(d / "dictation.json", {})
-        wrong = {i: r for i, r in records.items() if isinstance(r, dict) and r.get("score", 1) < DICT_PASS}
+        wrong = {i: r for i, r in records.items()
+                 if isinstance(r, dict) and r.get("score", 1) < DICT_PASS and not r.get("dismissed")}
         if not wrong:
             continue
         data = _read_json(d / "data.json", None)
@@ -111,6 +113,22 @@ def list_mistakes() -> list[dict]:
     out += keep.mistakes(skip=live)
     out.sort(key=lambda m: -m["at"])
     return out
+
+
+def dismiss_mistake(vid: str, i: int) -> bool:
+    """Delete a dictation mistake from 错题本. The attempt stays in dictation.json, marked dismissed; dictating the
+    sentence again replaces the record, so a new failed try brings it back."""
+    if not SAFE_ID.match(vid):
+        return False
+    with _dictation_lock:
+        if (LIBRARY_DIR / vid / "data.json").exists():
+            records = load_dictation(vid)
+            if not isinstance(records.get(str(i)), dict):
+                return False
+            records[str(i)]["dismissed"] = True
+            save_json(LIBRARY_DIR / vid / "dictation.json", records)
+            return True
+        return keep.dismiss(vid, i)
 
 
 def vocab_with_sources() -> list[dict]:
@@ -155,7 +173,14 @@ def sidebar() -> dict:
     goal = {"current": profile.get("current"), "target": profile.get("target"),
             "stageLabel": today["stage"]["name"],  # a UI key: shown in the interface language
             "done": sum(t["complete"] for t in today["tasks"]), "total": len(today["tasks"])}
-    return {"mistakes": len(list_mistakes()), "recent": recent, "review": review_badge(vocab), "goal": goal}
+    parts = mistake_counts()
+    return {"mistakes": sum(parts.values()), "mistakeParts": parts, "recent": recent, "review": review_badge(vocab),
+            "goal": goal}
+
+
+def mistake_counts() -> dict:
+    """错题本: dictation sentences below the pass mark, grammar rewrites due today, reading questions answered wrongly."""
+    return {"dictation": len(list_mistakes()), "grammar": len(grammar.due()), "reading": len(quiz.mistakes())}
 
 
 def book_item(en: str, body: dict) -> dict:
@@ -176,39 +201,36 @@ def book_item(en: str, body: dict) -> dict:
 
 
 def review_badge(vocab: list[dict]) -> int:
-    """Reviews due plus today's new words still to learn (saved words and the chosen 词书)."""
-    return review.due_count(vocab, new_per_day=new_quota(),
-                            extra_new=wordbook.new_left(vocab, placement.load_profile()) or 0)
+    """Reviews due plus the current day's new words still to meet (单词计划)."""
+    plan_now = wordplan.status(wordbook._dic, vocab, placement.load_profile(), i18n.load()["native"])
+    return review.due_count(vocab, new_per_day=0) + len(wordplan.new_words(plan_now))
 
 
-def review_queue(dic, vocab: list[dict]) -> dict:
-    """单词复习: due cards and new saved words, topped up with today's words from the chosen 词书.
-    `reserve` holds a few more book words to replace the ones marked 认识 during the session.
-    `breakdown` says where today's cards come from, all counted from the word ledger."""
-    quota = new_quota()
-    q = review.queue(vocab, LIBRARY_DIR, new_per_day=quota)
-    state = wordbook.load_state()
-    q["book"] = None
-    q["reserve"] = []
-    q["breakdown"] = {"newSaved": q["new"], "newBook": 0, "due": q["due"], "bookLeft": None, "quota": quota}
-    if not state["book"]:
-        return q
+def review_queue(dic, vocab: list[dict], saved: bool = False) -> dict:
+    """单词复习: due reviews, then the current day's new words of the word plan (wordplan.py).
+    saved=True: the words saved from videos and articles that were never studied, as their own session."""
+    native = i18n.load()["native"]
     profile = placement.load_profile()
-    rest = wordbook.remaining(dic, state["book"], vocab, profile)
-    slots = max(0, quota - review.started_today(vocab) - q["new"])
-    take = [w for w, _ in rest[:slots + 10]]
-    cards = wordbook.cards(dic, state["book"], take, i18n.load()["native"], load_settings())
-    preview, cache = review.previews(None, time.time()), {}
-    for c in cards:
-        c["preview"] = preview
-        c["clip"] = review._clip(c, LIBRARY_DIR, cache)  # example from your own video: its original sound
-    book = next(b for b in wordbook.BOOKS if b["id"] == state["book"])
-    q["cards"] += cards[:slots]
-    q["reserve"] = cards[slots:]
-    q["new"] += min(slots, len(cards))
-    q["newLeft"] += len(rest)
-    q["breakdown"].update(newBook=min(slots, len(cards)), bookLeft=len(rest))
-    q["book"] = {"id": book["id"], "bookTitle": book["bookTitle"], "left": len(rest)}
+    plan_now = wordplan.status(dic, vocab, profile, native)
+    waiting = wordplan.saved_new(vocab, plan_now)
+    if saved:
+        q = review.queue(waiting, LIBRARY_DIR, new_per_day=20)
+    else:
+        q = review.queue(vocab, LIBRARY_DIR, new_per_day=0)  # reviews only: new words come from the day plan
+        fresh = wordplan.new_words(plan_now)
+        if fresh:
+            cards = wordbook.cards(dic, plan_now["book"], fresh, native, load_settings())
+            preview, cache = review.previews(None, time.time()), {}
+            for c in cards:
+                c["preview"] = preview
+                c["clip"] = review._clip(c, LIBRARY_DIR, cache)  # example from your own video: its original sound
+            q["cards"] += cards
+            q["new"] = len(cards)
+    q["plan"] = plan_now
+    q["savedNew"] = len(waiting)
+    q["saved"] = saved
+    q["reserve"] = []
+    q["book"] = {"id": plan_now["book"], "bookTitle": plan_now["bookTitle"]} if plan_now.get("ready") else None
     return q
 
 
@@ -607,7 +629,9 @@ def make_handler(app: App):
                                    "hasApi": api_ready(), "recognizer": asr.load_settings().engine})
             if p == "/api/speaking/sentences":
                 source = (q.get("source") or ["video"])[0]
-                return self._json({"sentences": speaking.sentences("video" if source == "video" else "passage")})
+                band = goals.effective(placement.load_profile(), "current")["speaking"]
+                return self._json(speaking.sentences(source if source in ("video", "saved") else "passage", dic=app.dic,
+                                                     band=band, choice=(q.get("level") or [None])[0]))
             if p.startswith("/api/speaking/rec/"):
                 path = speaking.recording_path(p.rsplit("/", 1)[1])
                 return self._file(path) if path else self._json({"error": "not found"}, 404)
@@ -669,7 +693,7 @@ def make_handler(app: App):
                 return self._file(STATIC_DIR / "player.html", "text/html; charset=utf-8")
             if p.rstrip("/") in MOVED:
                 return self._redirect(MOVED[p.rstrip("/")], urlparse(self.path).query)
-            if p == "/goals":
+            if p.rstrip("/") in ("/goals", "/goals/skills", "/goals/level", "/goals/plan", "/goals/progress"):
                 return self._file(STATIC_DIR / "goals.html", "text/html; charset=utf-8")
             if p == "/api/goals":
                 return self._json(goals.today())
@@ -687,9 +711,9 @@ def make_handler(app: App):
             if p == "/review":
                 return self._file(STATIC_DIR / "review.html", "text/html; charset=utf-8")
             if p == "/api/review":
-                return self._json(review_queue(app.dic, load_vocab()))
-            if p == "/wordbook":
-                return self._file(STATIC_DIR / "wordbook.html", "text/html; charset=utf-8")
+                return self._json(review_queue(app.dic, load_vocab(), saved=(q.get("saved") or [""])[0] == "1"))
+            if p == "/api/wordplan":
+                return self._json(wordplan.status(app.dic, load_vocab(), placement.load_profile(), i18n.load()["native"]))
             if p == "/api/wordbook":
                 return self._json(wordbook_overview(app.dic, i18n.load()["native"]))
             if p == "/api/plan":
@@ -700,8 +724,6 @@ def make_handler(app: App):
                 return self._json(list_mistakes())
             if p == "/api/sidebar":
                 return self._json(sidebar())
-            if p == "/sentences":
-                return self._file(STATIC_DIR / "sentences.html", "text/html; charset=utf-8")
             if p == "/vocab":
                 return self._file(STATIC_DIR / "vocab.html", "text/html; charset=utf-8")
             if p.rstrip("/") == "/settings" or p.rstrip("/") in {f"/settings/{g}" for g in SETTINGS_GROUPS}:
@@ -904,7 +926,8 @@ def make_handler(app: App):
                     return self._json({"error": "bad score"}, 400)
                 speaking.add_history({"kind": "shadow", "text": text, "score": round(score, 3),
                                       "source": str(body.get("source") or "")[:20],
-                                      "rec": str(body.get("rec") or "")[:40]})
+                                      "rec": str(body.get("rec") or "")[:40], "item": speaking.shadow_item(body)})
+                plan.log_activity("shadow")
                 return self._json(speaking.overview())
             if p in ("/api/speaking/feedback", "/api/writing/mark", "/api/graded/generate"):
                 try:
@@ -933,6 +956,7 @@ def make_handler(app: App):
                 found = grammar.check(transcript, native, spoken=True)
                 result["grammar"], result["range"] = found, grammar.grammar_range(transcript, native)
                 grammar.record(transcript, found, "speaking")
+                plan.log_activity("speak")
                 entry = speaking.add_history({"kind": "test", "part": part, "question": question,
                                               "transcript": transcript, "stats": stats, "result": result,
                                               "rec": str(body.get("rec") or "")[:40]})
@@ -944,7 +968,10 @@ def make_handler(app: App):
                                    "range": grammar.grammar_range(text, native)})
             if p == "/api/grammar/answer":
                 result = grammar.answer(str(body.get("id") or ""), str(body.get("typed") or "")[:2000], i18n.load()["native"])
-                return self._json(result) if result else self._json({"error": "not found"}, 404)
+                if not result:
+                    return self._json({"error": "not found"}, 404)
+                plan.log_activity("grammar")
+                return self._json(result)
             if p == "/api/writing/mark":
                 settings = load_settings()
                 native = i18n.load()["native"]
@@ -970,6 +997,7 @@ def make_handler(app: App):
                 found = grammar.check(essay, native)
                 result["grammar"], result["range"] = found, grammar.grammar_range(essay, native)
                 grammar.record(essay, found, "writing", writing.word_count(essay))
+                plan.log_activity("essay")
                 seconds = body.get("seconds")
                 entry = writing.save({"kind": kind, "taskId": task.get("id", ""), "prompt": prompt,
                                       "chart": task.get("chart"), "essay": essay, "words": writing.word_count(essay),
@@ -1129,6 +1157,13 @@ def make_handler(app: App):
             if p == "/api/wordbook":
                 wordbook.save_state(body)
                 return self._json(wordbook_overview(app.dic, i18n.load()["native"]))
+            if p == "/api/wordplan":  # {book?, perDay?}; {"next": true} starts the next day early
+                try:
+                    wordplan.choose(body, placement.load_profile())
+                except ValueError as error:
+                    return self._json({"error": str(error)}, 400)
+                return self._json(wordplan.status(app.dic, load_vocab(), placement.load_profile(),
+                                                  i18n.load()["native"], advance=body.get("next") is True))
             if p == "/api/wordbook/examples":  # example sentences for book words, written by the API (cached)
                 items = [str(w).lower()[:60] for w in (body.get("words") or [])[:40] if isinstance(w, str)]
                 return self._json(wordbook.api_examples(items, i18n.load()["native"], load_settings(), say))
@@ -1205,6 +1240,13 @@ def make_handler(app: App):
             p = unquote(urlparse(self.path).path)
             if not self._admit() or self._refuse_foreign():
                 return None
+            if p.startswith("/api/mistakes/"):  # /api/mistakes/dictation/<video>/<i> or /reading/<article>/<n>
+                parts = p.split("/")
+                if len(parts) != 6 or not parts[5].isdigit():
+                    return self._json({"error": "not found"}, 404)
+                kind, owner, n = parts[3], parts[4], int(parts[5])
+                ok = dismiss_mistake(owner, n) if kind == "dictation" else quiz.dismiss(owner, n) if kind == "reading" else False
+                return self._json({"ok": True}) if ok else self._json({"error": "not found"}, 404)
             if p.startswith("/api/vocab/"):
                 words.remove(p[len("/api/vocab/") :])
                 return self._json({"ok": True})

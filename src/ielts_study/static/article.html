@@ -189,7 +189,7 @@ function renderQuiz() {
     box.innerHTML = `<h2 id="quizTitle">阅读练习</h2>` + (quiz.hasApi
       ? `<p class="muted">这篇文章还没有题目。可以用 API 按雅思题型出一套（判断、段落信息、填空、选择，约 13 题），会按服务商价格计费。</p>
          <button type="button" class="btn primary" id="makeQuiz">用 API 出题</button>`
-      : `<p class="muted">这篇文章还没有题目。<a href="/settings/services#translation">在设置里配置 API</a> 后，可以按雅思题型为它出题。</p>`);
+      : `<p class="muted">这篇文章还没有题目。<button type="button" class="linkbtn" data-api-setup>配置 API</button> 后，可以按雅思题型为它出题。</p>`);
     return;
   }
   const count = quiz.groups.reduce((n, g) => n + g.items.length, 0);

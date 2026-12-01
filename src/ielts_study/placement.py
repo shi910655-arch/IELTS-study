@@ -222,6 +222,9 @@ def update_profile(changes: dict) -> dict:
         for key in ("current", "target"):
             if key in changes:
                 p[key] = _band_value(changes[key])
+                for row in (p.get("skills") or {}).values():  # an overall band chosen by hand sets all four
+                    row.pop(key, None)
+                p["skills"] = {s: v for s, v in (p.get("skills") or {}).items() if v}
         if "examDate" in changes:
             p["examDate"] = _exam_date(changes["examDate"])
         if "vocabSize" in changes and changes["vocabSize"] is None:
@@ -232,8 +235,34 @@ def update_profile(changes: dict) -> dict:
         if "quotas" in changes:  # per-item daily amounts; a missing item follows the recommendation
             from .goals import clean_overrides
             p["quotas"] = clean_overrides(changes["quotas"])
+        if isinstance(changes.get("skills"), dict):
+            _update_skills(p, changes["skills"])
         save_profile(p)
         return p
+
+
+def _update_skills(p: dict, changes: dict) -> None:
+    """Set a skill's own current / target band (null: follow the overall band again). The overall bands then
+    become the IELTS average of the four, so the stage and the daily amounts follow the skills."""
+    from .goals import SKILL_IDS, effective, ielts_overall
+
+    skills = {s: dict(v) for s, v in (p.get("skills") or {}).items() if s in SKILL_IDS and isinstance(v, dict)}
+    for skill, values in changes.items():
+        if skill not in SKILL_IDS or not isinstance(values, dict):
+            continue
+        row = skills.setdefault(skill, {})
+        for field in ("current", "target"):
+            if field in values:
+                band = _band_value(values[field])
+                if band is None:
+                    row.pop(field, None)
+                else:
+                    row[field] = band
+    p["skills"] = {s: v for s, v in skills.items() if v}
+    for field in ("current", "target"):
+        bands = list(effective(p, field).values())
+        if p["skills"] and all(b is not None for b in bands) and any(field in v for v in p["skills"].values()):
+            p[field] = ielts_overall(bands)
 
 
 def record_test(result: dict) -> dict:
@@ -257,4 +286,5 @@ def public_profile(items: list[dict]) -> dict:
     p = load_profile()
     p.pop("known", None)  # a profile saved before the word ledger
     return {**p, "known": words.known_words(items), "mature": words.mature_words(items),
-            "bandVocab": {str(k): v for k, v in BAND_VOCAB.items()}, "markRange": goals.mark_range(p)}
+            "bandVocab": {str(k): v for k, v in BAND_VOCAB.items()}, "markRange": goals.mark_range(p),
+            "skillView": goals.skill_view(p)}

@@ -157,3 +157,50 @@ def test_storage_reads_each_file_once(tmp_path, monkeypatch):
     f.write_bytes(b"xy")  # a shrink replaced it
     storage.cached_media_info(f)
     assert len(calls) == 2
+
+
+def test_a_deleted_dictation_mistake_leaves_the_notebook(base, tmp_path, monkeypatch):
+    url, _ = base
+    monkeypatch.setattr(server.keep, "mistakes", lambda skip: [])
+    video = tmp_path / "youtube-abc"
+    video.mkdir()
+    (video / "data.json").write_text(json.dumps({"title": "T", "cues": [{"text": "Hello there.", "start": 0, "end": 1}]}))
+    (video / "dictation.json").write_text(json.dumps({"0": {"score": 0.4, "best": 0.4, "tries": 1, "at": 1}}))
+    assert len(server.list_mistakes()) == 1
+    status, _ = call(url, "/api/mistakes/dictation/youtube-abc/0", "DELETE")
+    assert status == 200 and server.list_mistakes() == []
+    assert json.loads((video / "dictation.json").read_text())["0"]["score"] == 0.4  # the attempt itself stays
+    status, _ = call(url, "/api/mistakes/dictation/youtube-abc/5", "DELETE")
+    assert status == 404
+
+
+@pytest.mark.parametrize("old, new", [("/wordbook", "/review"), ("/sentences", "/speaking#saved")])
+def test_retired_word_pages_redirect(base, old, new):
+    from http.client import HTTPConnection
+
+    url, _ = base
+    conn = HTTPConnection(url.split("//")[1])
+    conn.request("GET", old)
+    r = conn.getresponse()
+    assert r.status == 302 and r.getheader("Location") == new
+
+
+def test_saved_sentences_are_a_shadowing_source(tmp_path, monkeypatch):
+    from ielts_study import speaking, words
+
+    monkeypatch.setattr(speaking, "LIBRARY_DIR", tmp_path)
+    video = tmp_path / "youtube-abc"
+    video.mkdir()
+    (video / "data.json").write_text(json.dumps({"id": "youtube-abc", "video": "video.mp4", "cues": []}))
+    (video / "video.mp4").write_bytes(b"x")
+    saved = [{"id": "s1", "text": "From a video.", "videoId": "youtube-abc", "time": 3.0, "end": 5.5, "title": "T"},
+             {"id": "s2", "text": "From an article.", "articleId": "a123", "title": "A"},
+             {"id": "s3", "text": "Video gone.", "videoId": "youtube-gone", "time": 1, "end": 2}]
+    monkeypatch.setattr(words, "load_sentences", lambda: saved)
+    monkeypatch.setattr(speaking, "HISTORY_PATH", tmp_path / "history.json")
+    out = speaking.sentences("saved")["sentences"]
+    assert [s["id"] for s in out] == ["s3", "s2", "s1"]  # newest first
+    by_id = {s["id"]: s for s in out}
+    assert by_id["s1"]["media"] == "/media/youtube-abc/video.mp4" and by_id["s1"]["start"] == 3.0
+    assert "media" not in by_id["s2"] and "media" not in by_id["s3"]  # read aloud instead
+    assert all(s["source"] == "saved" for s in out)

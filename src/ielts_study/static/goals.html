@@ -12,10 +12,11 @@
   <main class="wrap level-wrap">
     <header class="hero">
       <h1>我的目标</h1>
-      <p>现在的水平、目标、阶段和每天学多少，都只在这里定。今日复习、词书、今天的计划和视频里标出的难词都按这里的数字来。</p>
+      <nav class="tabs word-tabs" id="goalTabs" aria-label="我的目标"></nav>
+      <p id="tabLead"></p>
     </header>
 
-    <section class="plan-card" id="plan" hidden aria-labelledby="planTitle">
+    <section class="plan-card" id="plan" data-tab="today" hidden aria-labelledby="planTitle">
       <div class="plan-head">
         <div>
           <h2 id="planTitle">今天的计划</h2>
@@ -23,12 +24,18 @@
         </div>
         <div class="plan-streak" id="streak"></div>
       </div>
-      <div class="plan-tasks" id="planTasks"></div>
+      <div class="plan-skills" id="planTasks"></div>
+      <section class="plan-week" id="planWeek" aria-labelledby="weekTitle">
+        <div class="plan-week-head"><h3 id="weekTitle">本周练习</h3><span id="weekNote"></span></div>
+        <div class="plan-week-rows" id="weekRows"></div>
+      </section>
       <p class="plan-note" id="planNote"></p>
     </section>
+    <div class="empty" id="planEmpty" data-tab="today" hidden>选一下现在的分数，今天的计划就会按你的水平来安排。
+      <span class="plan-empty-pick"><span id="planEmptyBand"></span><a href="/goals/level">不确定？测一下（5 分钟）</a></span></div>
 
     <!-- 1. intro -->
-    <section class="level-panel" id="intro" hidden>
+    <section class="level-panel" id="intro" data-tab="level" hidden>
       <h2>5 分钟词汇测试</h2>
       <ol class="level-steps">
         <li><b>读 3 篇短文</b>：从简单到难。遇到<strong>不认识或拿不准</strong>的词就点一下，标成红色。</li>
@@ -43,7 +50,7 @@
     </section>
 
     <!-- 2. passages -->
-    <section class="level-panel" id="passage" hidden>
+    <section class="level-panel" id="passage" data-tab="level" hidden>
       <div class="level-progress"><span id="passageStep"></span><span id="passageLevel" class="badge"></span><span class="level-count" id="clickCount"></span></div>
       <h2 id="passageTitle"></h2>
       <p class="level-hint">点击不认识的词（再点一次取消）。</p>
@@ -55,7 +62,7 @@
     </section>
 
     <!-- 3. spot-check -->
-    <section class="level-panel" id="check" hidden>
+    <section class="level-panel" id="check" data-tab="level" hidden>
       <h2>抽查几个你没点的词</h2>
       <p class="level-hint">选出意思。不确定就选「不认识」，不影响什么，只是让结果更准。</p>
       <form id="checkForm" class="level-checks"></form>
@@ -67,22 +74,28 @@
     <!-- 4. result / profile -->
     <section class="level-panel" id="result" hidden>
       <div class="goal-grid">
-        <section class="goal-block" aria-labelledby="levelTitle">
+        <section class="goal-block goal-skills" data-tab="skills" aria-labelledby="skillsTitle">
+          <div class="level-sub"><h2 id="skillsTitle">听说读写</h2><span class="goal-skills-overall" id="skillsOverall"></span></div>
+          <p class="level-hint">雅思四项分别打分，总分是四项的平均，按雅思规则取到半分。没有单独设的一项跟着下面的总分。</p>
+          <div class="goal-skill-rows" id="skillRows" role="table" aria-label="四项的现在分数和目标"></div>
+          <p class="goal-skill-focus" id="skillFocus"></p>
+        </section>
+        <section class="goal-block" data-tab="level" aria-labelledby="levelTitle">
           <div class="level-sub"><h2 id="levelTitle">当前水平</h2><button type="button" class="btn" id="retest">重新测试</button></div>
           <div class="level-result-top" id="resultTop"></div>
           <div class="level-bars" id="bars"></div>
           <p class="level-note" id="resultNote"></p>
-          <label class="level-field"><span>现在的水平</span><span class="select-wrap"><select class="btn" id="currentBand"></select></span></label>
+          <label class="level-field"><span>现在的总分（四项一起设）</span><span class="select-wrap"><select class="btn" id="currentBand"></select></span></label>
         </section>
 
-        <section class="goal-block" aria-labelledby="targetTitle">
+        <section class="goal-block" data-tab="skills" aria-labelledby="targetTitle">
           <h2 id="targetTitle">目标</h2>
-          <label class="level-field"><span>目标分数</span><span class="select-wrap"><select class="btn" id="targetBand"></select></span></label>
+          <label class="level-field"><span>目标总分（四项一起设）</span><span class="select-wrap"><select class="btn" id="targetBand"></select></span></label>
           <label class="level-field"><span>考试日期（可不填）</span><input class="btn level-date" type="date" id="examDate"></label>
           <p class="level-range" id="rangeText"></p>
         </section>
 
-        <section class="goal-block" aria-labelledby="stageTitle">
+        <section class="goal-block" data-tab="plan" aria-labelledby="stageTitle">
           <div class="level-sub"><h2 id="stageTitle">当前阶段</h2><span class="goal-mode" id="stageMode" hidden>手动</span></div>
           <label class="level-field"><span>阶段</span><span class="select-wrap"><select class="btn" id="stageSelect"></select></span></label>
           <p class="level-range" id="stageReason"></p>
@@ -91,34 +104,32 @@
           <button type="button" class="btn" id="applyStage">应用这个阶段的播放设置</button>
         </section>
 
-        <section class="goal-block" aria-labelledby="quotaTitle">
+        <section class="goal-block" data-tab="plan" aria-labelledby="quotaTitle">
           <h2 id="quotaTitle">每日配额</h2>
           <div class="goal-quotas" id="quotas"></div>
           <p class="level-range" id="quotaText" hidden></p>
         </section>
       </div>
 
-      <div class="level-progress-charts" id="charts" hidden>
+      <div class="empty" id="chartsEmpty" data-tab="progress" hidden>还没有可以画的记录。做过词汇测试、每天学习之后，词汇量和学习时间会画在这里。</div>
+      <div class="level-progress-charts" id="charts" data-tab="progress" hidden>
         <div class="level-sub"><h3>进步曲线</h3></div>
         <div class="viz" id="vocabChart"></div>
         <div class="viz" id="timeChart"></div>
         <p class="level-hint" id="monthTotals"></p>
       </div>
 
-      <div class="level-unknown" id="unknownBlock" hidden>
-        <div class="level-sub"><h3>这次标出的生词</h3><button type="button" class="btn" id="saveUnknown">全部加入我的生词</button></div>
+      <div class="level-unknown" id="unknownBlock" data-tab="level" hidden>
+        <div class="level-sub"><h3>这次标出的生词</h3><button type="button" class="btn" id="saveUnknown">全部加入单词本</button></div>
         <div class="level-chips" id="unknownWords"></div>
       </div>
 
-      <div class="level-known" id="knownBlock" hidden>
+      <div class="level-known" id="knownBlock" data-tab="level" hidden>
         <div class="level-sub"><h3>标为「认识」的词</h3><span class="level-hint">这些词不会再被标出。点 × 恢复。</span></div>
         <div class="level-chips" id="knownWords"></div>
       </div>
 
-      <div class="level-actions">
-        <a class="btn primary" href="/listening">去视频精听</a>
-      </div>
-      <div class="level-history" id="history"></div>
+      <div class="level-history" id="history" data-tab="level"></div>
     </section>
   </main>
 </div>
@@ -126,6 +137,24 @@
 <script>
 const BAND_OPTIONS = ["0", "1", "2", "2.5", "3", "3.5", "4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9"];
 let passages = [], step = 0, unknown = new Set(), questions = [], lastResult = null;
+
+// ---------- five pages, one address each: /goals, /goals/skills, /goals/level, /goals/plan, /goals/progress
+const GOAL_TABS = [
+  ["today", "/goals", "今天的计划", "今天要做的事按听力、阅读、口语、写作、单词分开，下面是这一周每项做了多少。"],
+  ["skills", "/goals/skills", "听说读写目标", "四项分别定现在的分数和目标，总分是四项的平均。差距最大的一项会标出来。"],
+  ["level", "/goals/level", "水平测试", "5 分钟词汇测试估算词汇量和大致分数；也可以直接选分数。"],
+  ["plan", "/goals/plan", "阶段与配额", "按水平自动选的学习阶段，以及每天学多少。今天的计划、单词计划都按这里的数量。"],
+  ["progress", "/goals/progress", "进步曲线", "词汇量的变化和每天的学习时间。"],
+];
+const TAB = (GOAL_TABS.find(t => t[1] === location.pathname.replace(/\/$/, "")) || GOAL_TABS[0])[0];
+$("#goalTabs").innerHTML = GOAL_TABS.map(([id, href, label]) =>
+  `<a class="btn${id === TAB ? " on" : ""}" href="${href}"${id === TAB ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+$("#tabLead").textContent = GOAL_TABS.find(t => t[0] === TAB)[3];
+$$("[data-tab]").forEach(el => el.classList.toggle("tab-off", el.dataset.tab !== TAB));
+// a container whose parts all belong to other tabs is not shown either (no empty cards)
+for (const box of [$("#result .goal-grid"), $("#result")]) {
+  box.classList.toggle("tab-off", ![...box.children].some(c => !c.classList.contains("tab-off")));
+}
 
 function show(id) { ["intro", "passage", "check", "result"].forEach(s => { $("#" + s).hidden = s !== id; }); scrollTo({ top: 0 }); }
 
@@ -216,6 +245,7 @@ function renderResult() {
     : "可以直接选分数，或者先做测试再来调整。";
   bandOptions($("#currentBand"), p.current);
   bandOptions($("#targetBand"), p.target);
+  renderSkills();
   renderRange();
   loadPlan();
   const words = r ? r.unknownWords : [];
@@ -227,6 +257,48 @@ function renderResult() {
   $("#history").innerHTML = (p.tests || []).length ? `<h3>测试记录</h3>` + [...p.tests].reverse().slice(0, 8).map(t =>
     `<div><span>${new Date(t.at * 1000).toLocaleDateString("zh-CN")}</span><span>约 ${t.vocabSize} 词</span><span>${t.band} 分</span></div>`).join("") : "";
 }
+// 听说读写: each skill's own current and target band (empty = follow the overall band)
+function skillSelect(row, field) {
+  const own = row.own[field];
+  const overall = studyProfile[field];
+  const follow = overall === null || overall === undefined ? "跟总分" : `跟总分（${overall}）`;
+  return `<span class="select-wrap"><select class="btn" data-skill="${row.id}" data-field="${field}" aria-label="${row.label}${field === "current" ? "现在" : "目标"}">
+    <option value="">${follow}</option>${BAND_OPTIONS.filter(b => +b >= 3).map(b =>
+      `<option value="${b}"${own && +b === row[field] ? " selected" : ""}>${b}</option>`).join("")}</select></span>`;
+}
+function renderSkills() {
+  const v = studyProfile.skillView;
+  if (!v) return;
+  $("#skillsOverall").textContent = v.overall.current !== null && v.overall.target !== null && v.overall.current !== undefined
+    ? `总分 ${v.overall.current} → ${v.overall.target}` : "";
+  $("#skillRows").innerHTML = `<div class="goal-skill-row head" role="row"><span role="columnheader">技能</span><span role="columnheader">现在</span>
+      <span role="columnheader">目标</span><span role="columnheader">差距</span><span role="columnheader">最近练习的估计</span></div>` +
+    v.skills.map(r => {
+      const gap = r.gap === null ? "—" : r.gap > 0 ? `差 ${r.gap} 分` : "已达到";
+      const est = r.estimate
+        ? `约 ${r.estimate.band} 分 <small>（最近 ${r.estimate.count} 次${r.estimate.source}）</small>
+           ${r.estimate.band !== r.current ? `<button type="button" class="linkbtn" data-use-skill="${r.id}" data-band="${r.estimate.band}">用作现在</button>` : ""}`
+        : r.id === "listening" ? `<small>听写成绩不能换算成分数</small>` : `<small>${r.id === "reading" ? "还没做过阅读题" : "还没有用 API 打过分"}</small>`;
+      return `<div class="goal-skill-row${v.focus === r.id ? " focus" : ""}" role="row">
+        <a role="cell" class="goal-skill-name" href="${r.href}">${r.label}</a>
+        <span role="cell">${skillSelect(r, "current")}</span><span role="cell">${skillSelect(r, "target")}</span>
+        <span role="cell" class="goal-skill-gap">${gap}</span><span role="cell" class="goal-skill-est">${est}</span></div>`;
+    }).join("");
+  const focus = v.skills.find(r => r.id === v.focus);
+  $("#skillFocus").innerHTML = focus
+    ? `<span>差得最多的是 <b>${focus.label}</b> (−${focus.gap})</span> <span>可以多花时间在这一项。</span><a href="${focus.href}">去练${focus.label}</a>`
+    : "";
+}
+$("#planEmpty").addEventListener("change", e => { if (e.target.id === "planEmptySelect" && e.target.value) saveGoal({ current: e.target.value }); });
+$("#skillRows").addEventListener("change", e => {
+  const s = e.target.closest("[data-skill]");
+  if (s) saveGoal({ skills: { [s.dataset.skill]: { [s.dataset.field]: s.value === "" ? null : s.value } } });
+});
+$("#skillRows").addEventListener("click", e => {
+  const b = e.target.closest("[data-use-skill]");
+  if (b) saveGoal({ skills: { [b.dataset.useSkill]: { current: b.dataset.band } } });
+});
+
 function renderRange() {
   const r = markRange();
   $("#rangeText").innerHTML = studyProfile.current === null && studyProfile.target === null ? "" :
@@ -247,7 +319,9 @@ async function loadPlan() {
   try { planData = await api("/api/plan"); } catch { return; }
   renderPlan();
 }
-const QUOTA_ROWS = [["newWords", "每天新词", "个"], ["listenMin", "精听", "分钟"], ["dictation", "听写", "句"], ["readMin", "精读", "分钟"]];
+const QUOTA_ROWS = [["newWords", "每天新词", "个"], ["listenMin", "精听", "分钟"], ["dictation", "听写", "句"], ["readMin", "精读", "分钟"],
+  ["quiz", "阅读题", "套"], ["shadow", "跟读", "句"], ["speak", "口语答题", "题"], ["essays", "每周作文", "篇"]];
+const CAN_SKIP = new Set(["quiz", "shadow", "speak", "essays"]);  // 0 takes the item out of today's plan
 const PRESET_LABELS = s => [
   ["播放速度", `${s.speed}×`], ["中文", s.zh ? "默认显示" : "默认隐藏（按 C 显示）"], ["逐词/短语释义", s.gloss ? "开" : "关"],
 ];
@@ -255,20 +329,56 @@ const PRESET_LABELS = s => [
 function renderToday(plan) {
   const p = studyProfile;
   $("#plan").hidden = p.current === null || p.current === undefined;
+  $("#planEmpty").hidden = !$("#plan").hidden;
+  if (!$("#planEmpty").hidden && !$("#planEmptyBand").innerHTML) $("#planEmptyBand").innerHTML = bandSelectHtml("planEmptySelect", null, "现在的分数");
   if ($("#plan").hidden) return;
   $("#planStage").textContent = `阶段：${plan.stage.name} · 现在 ${p.current} 分 → 目标 ${p.target ?? "未设置"} 分 · ${plan.stage.focus}`;
   $("#streak").innerHTML = plan.streak ? `<b>${plan.streak}</b><span>天连续学习</span>` : `<span>今天开始第 1 天</span>`;
-  $("#planTasks").innerHTML = plan.tasks.map(t => {
+  const taskHtml = t => {
     const pct = t.goal === null ? (t.complete ? 100 : Math.round(t.done / Math.max(1, t.done + t.left) * 100)) : Math.min(100, Math.round(t.done / t.goal * 100));
-    const amount = t.goal === null ? (t.left ? `还剩 ${t.left} ${t.unit}` : "都复习完了") : `${t.done} / ${t.goal} ${t.unit}`;
+    const amount = t.goal === null ? (t.left ? `还剩 ${t.left} ${t.unit}` : "都完成了") : `${t.done} / ${t.goal} ${t.unit}`;
     return `<a class="plan-task${t.complete ? " complete" : ""}" href="${t.href}">
       <span class="plan-check" aria-hidden="true">${t.complete ? "✓" : ""}</span>
       <span class="plan-label">${esc(t.label)}${t.note ? `<small>${esc(t.note)}</small>` : ""}</span>
       <span class="plan-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
       <span class="plan-amount">${amount}</span>
     </a>`;
+  };
+  // one card per skill: 听力, 阅读, 口语, 写作, 单词
+  $("#planTasks").innerHTML = plan.skills.map(s => {
+    const tasks = plan.tasks.filter(t => t.skill === s.id);
+    if (!tasks.length) return "";
+    const done = tasks.filter(t => t.complete).length;
+    return `<section class="plan-skill${done === tasks.length ? " complete" : ""}${plan.weakest === s.id ? " weakest" : ""}">
+      <div class="plan-skill-head"><h3>${s.label}</h3><span>${done} / ${tasks.length}</span></div>
+      <div class="plan-tasks">${tasks.map(taskHtml).join("")}</div>
+    </section>`;
   }).join("");
+  renderWeek(plan);
   $("#planNote").textContent = "";
+}
+
+// 本周练习: each skill's share of this week's plan so far, and what was done
+function weekDetail(w) {
+  const parts = {
+    listening: [w.listenMin && `精听 ${w.listenMin} 分钟`, w.dictate && `听写 ${w.dictate} 句`],
+    reading: [w.readMin && `精读 ${w.readMin} 分钟`, w.quiz && `阅读题 ${w.quiz} 套`],
+    speaking: [w.shadow && `跟读 ${w.shadow} 句`, w.speak && `答题 ${w.speak} 道`],
+    writing: [w.essay && `作文 ${w.essay} 篇`],
+    words: [w.new && `新词 ${w.new} 个`, w.review && `复习 ${w.review} 次`],
+  }[w.skill].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "还没练";
+}
+function renderWeek(plan) {
+  $("#weekRows").innerHTML = plan.week.filter(w => w.pct !== null).map(w => `
+    <div class="plan-week-row${plan.weakest === w.skill ? " weakest" : ""}">
+      <span class="plan-week-label">${w.label}</span>
+      <span class="plan-bar" aria-hidden="true"><i style="width:${Math.min(100, w.pct)}%"></i></span>
+      <span class="plan-week-pct">${w.pct}%</span>
+      <span class="plan-week-detail">${weekDetail(w)}</span>
+    </div>`).join("");
+  const weak = plan.week.find(w => w.skill === plan.weakest);
+  $("#weekNote").textContent = weak ? `${weak.label}完成得最少，今天可以先练这一项` : "按本周已过的天数算，每天最多算满当天的量";
 }
 
 // Why this stage: the bands it covers, how far the target is and how many days are left.
@@ -299,7 +409,7 @@ function renderGoal(g) {
     const manual = key in g.overrides;
     return `<div class="goal-quota${manual ? " manual" : ""}">
       <label for="q-${key}">${label}</label>
-      <span class="goal-quota-input"><input class="btn" type="number" id="q-${key}" data-quota="${key}" min="1" step="1" value="${g.quota[key]}"><span>${unit}</span></span>
+      <span class="goal-quota-input"><input class="btn" type="number" id="q-${key}" data-quota="${key}" min="${CAN_SKIP.has(key) ? 0 : 1}" step="1" value="${g.quota[key]}"><span>${unit}</span></span>
       ${manual ? `<button type="button" class="linkbtn" data-reset="${key}" title="恢复推荐的数量">手动 · 恢复推荐 ${g.recommended[key]}</button>`
         : `<small>推荐</small>`}
     </div>`;
@@ -331,7 +441,8 @@ $("#quotas").addEventListener("change", e => {
   const input = e.target.closest("[data-quota]");
   if (!input) return;
   const n = Math.round(Number(input.value));
-  if (!(n >= 1)) { input.value = planData.goal.quota[input.dataset.quota]; return toast("请填 1 以上的整数"); }
+  const least = CAN_SKIP.has(input.dataset.quota) ? 0 : 1;  // 0 takes a skippable item out of the plan
+  if (!(n >= least)) { input.value = planData.goal.quota[input.dataset.quota]; return toast(least ? "请填 1 以上的整数" : "请填 0 以上的整数"); }
   saveQuota(input.dataset.quota, n);
 });
 $("#quotas").addEventListener("click", e => { const b = e.target.closest("[data-reset]"); if (b) saveQuota(b.dataset.reset, null); });
@@ -365,6 +476,7 @@ function renderCharts() {
   const days = planData.history;
   const studied = days.some(d => d.listenMin || d.readMin || d.dictate || d.review);
   $("#charts").hidden = !tests.length && !studied;
+  $("#chartsEmpty").hidden = !$("#charts").hidden;
   // 1) vocabulary over tests: one series, so no legend box; the heading names it
   const W = 640, H = 200, L = 44, R = 16, T = 16, B = 28;
   if (tests.length >= 2) {
@@ -449,7 +561,7 @@ $("#saveUnknown").onclick = async () => {
     }
   }
   toast(`已加入 ${saved} 个词，去「今日复习」开始记`);
-  btn.textContent = "已加入我的生词";
+  btn.textContent = "已加入单词本";
   refreshSidebar();
 };
 
@@ -463,8 +575,9 @@ $("#skipTest").onclick = () => { renderResult(); show("result"); };
 
 (async () => {
   await syncProfile();
-  if ((studyProfile.tests || []).length || studyProfile.current !== null) { renderResult(); show("result"); }
-  else show("intro");
+  // the test starts on 水平测试 when there is no level yet; every other page shows its part right away
+  if (TAB === "level" && !(studyProfile.tests || []).length && studyProfile.current === null) show("intro");
+  else { renderResult(); show("result"); }
 })();
 </script>
 </body>

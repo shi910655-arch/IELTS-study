@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>今日复习</title>
+<title>单词 · 今天</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -14,11 +14,12 @@
       <div>
         <h1>单词</h1>
         <nav class="tabs word-tabs" id="wordTabs" aria-label="单词"></nav>
-        <p>按遗忘规律安排：记得越牢，下次出现得越晚。每天的新词数量跟着学习计划，选了词书会自动补上新词。</p>
-        <p class="review-breakdown" id="breakdown" hidden></p>
+        <p>按天学一本词书：每天一组固定的新词，学完、并把到期的词复习完，才进入下一天。记得越牢，复习出现得越晚。</p>
       </div>
       <div class="review-stats" id="stats" aria-live="polite"></div>
     </header>
+
+    <section class="wp" id="planPanel" hidden aria-labelledby="wpTitle"></section>
 
     <section class="review-card" id="card" hidden aria-live="polite">
       <div class="review-top">
@@ -133,7 +134,7 @@ function showCard() {
   $("#source").innerHTML = card.videoId
     ? (card.videoGone ? `<span class="muted">来自视频（已删除）</span>` : `<a href="/player/${encodeURIComponent(card.videoId)}?t=${card.time}">▶ 来自视频</a>`)
     : card.articleId ? `<a href="/reading/${encodeURIComponent(card.articleId)}#s${card.sentenceIndex || 0}">▤ 来自文章</a>`
-    : card.book && state.book ? `<a href="/wordbook">▦ ${esc(state.book.bookTitle)}</a>` : "";
+    : card.book && state.book ? `<span class="muted">▦ ${esc(state.book.bookTitle)}</span>` : "";
   // With a sentence: fill the blank. Without one (or if the word can't be found in it): recall from the meaning.
   $("#prompt").textContent = cloze ? `空白处是哪个${card.type === "phrase" ? "短语" : "词"}？` : "这个意思用英文怎么说？";
   $("#sentence").innerHTML = cloze ? sentenceHtml(card.sentence, card.spans, "blank") : `<span class="review-meaning-prompt">${esc(card.zh || "（没有释义）")}</span>`;
@@ -178,14 +179,130 @@ function showExample() {
   $("#knownAny").hidden = firstMeet(card);  // a first-time 词书 card has its own 认识 button
 }
 
-function renderBreakdown() {
-  const b = state.breakdown;
-  if (!b) return;
-  const parts = [`今日新词 <b>${b.newSaved + b.newBook}</b> 个${b.bookLeft !== null ? `（词书 ${b.newBook} · 收藏 ${b.newSaved}）` : ""}`,
-    `复习旧词 <b>${b.due}</b> 个`];
-  if (b.bookLeft !== null) parts.push(`词书还剩 <b>${b.bookLeft}</b> 个`);
-  $("#breakdown").innerHTML = parts.join('<span class="sep">｜</span>');
-  $("#breakdown").hidden = false;
+// ---------- 单词计划 (wordplan.py): set up once, then one day of new words at a time
+const SAVED = new URLSearchParams(location.search).get("saved") === "1";  // 收藏的生词, outside the days
+const PER_DAY = [10, 20, 30, 40];
+// "第3天" in Chinese, "Day 3" elsewhere (the page's text table translates whole fragments, not this pattern)
+const CHINESE_UI = (document.documentElement.lang || "zh").startsWith("zh");
+const dayName = n => CHINESE_UI ? `第${n}天` : `Day ${n}`;
+let plan = null, adjusting = false;
+
+function perDayHtml(current) {
+  return `<span class="wp-chips" role="group" aria-label="每天新词数">${PER_DAY.map(n =>
+    `<button type="button" class="wp-chip${n === current ? " on" : ""}" data-per-day="${n}">${n}</button>`).join("")}
+    <label class="wp-custom">自定义 <input type="number" min="1" max="40" step="1" id="wpCustom" value="${PER_DAY.includes(current) ? "" : current}" placeholder="1–40"></label></span>`;
+}
+function bookSelectHtml(p, chosen) {
+  return `<select class="btn" id="wpBook" aria-label="词书">${p.books.map(b =>
+    `<option value="${b.id}"${b.id === chosen ? " selected" : ""}>${esc(b.bookTitle)}${b.id === p.recommended ? "（推荐）" : ""} · ${esc(b.bookLevel)}</option>`).join("")}</select>`;
+}
+
+function renderPlan() {
+  const box = $("#planPanel");
+  if (SAVED) {
+    box.hidden = false;
+    box.innerHTML = `<div class="wp-head"><div><span class="wp-book">收藏的生词</span><h2 id="wpTitle">在视频和文章里收藏的词</h2></div>
+      <a class="btn" href="/review">← 回到今天的计划</a></div>
+      <p class="wp-status">这些词不占每天的新词数量，有空就学一些；学过之后会和其他词一样按时复习。</p>`;
+    return;
+  }
+  if (!plan) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!plan.ready || adjusting) {
+    const level = plan.current === null || plan.current === undefined ? "还没测" : `现在 ${plan.current} 分${plan.tested ? "（测过）" : ""}`;
+    const target = plan.target === null || plan.target === undefined ? "还没设" : `${plan.target} 分`;
+    box.innerHTML = `<div class="wp-head"><div><span class="wp-book">单词计划</span><h2 id="wpTitle">${plan.ready ? "调整计划" : "先定一个单词计划"}</h2></div>
+        ${plan.ready ? `<button type="button" class="btn" id="wpCancel">取消</button>` : ""}</div>
+      <ol class="wp-steps">
+        <li class="${plan.current === null || plan.current === undefined ? "" : "done"}"><b>现在水平</b>${bandSelectHtml("wpCurrent", plan.current, "现在的分数")}<a href="/goals/level">${plan.tested ? "重新测" : "不确定？测一下（5 分钟）"}</a></li>
+        <li class="${plan.target === null || plan.target === undefined ? "" : "done"}"><b>目标分数</b>${bandSelectHtml("wpTarget", plan.target, "目标分数")}<span></span></li>
+        <li class="done"><b>词书</b>${bookSelectHtml(plan, plan.book || plan.recommended)}</li>
+        <li class="done"><b>每天新词</b>${perDayHtml(plan.perDay)}</li>
+      </ol>
+      <div class="wp-actions"><button type="button" class="btn primary" id="wpStart">${plan.ready ? "保存" : "开始第 1 天"}</button>
+        <span class="muted">${plan.ready ? "换词书会从新词书的第 1 天开始；每天的数量从下一天起生效（今天还没开始学的话立即生效）。" : "水平和目标决定推荐的词书，也会跳过你已经认识的常用词。"}</span></div>`;
+    return;
+  }
+  const pct = Math.round(plan.learned / Math.max(1, plan.size) * 100);
+  const words = plan.words.map(w => `<span class="wp-word ${w.state}">${esc(w.en)}</span>`).join("");
+  const next = plan.day + 1;
+  const status = plan.passed
+    ? `${dayName(plan.day)} · 已完成 ✓ 明天：${dayName(next)}`
+    : plan.behind
+      ? `${dayName(plan.day)} · 开始于 ${plan.started}，还没学完。学完才会进入下一天。`
+      : `学完今天的新词${plan.reviewsDue ? "，并复习完到期的词" : ""}，今天就完成了。明天：${dayName(next)}`;
+  box.innerHTML = `<div class="wp-head">
+      <div><span class="wp-book">${esc(plan.bookTitle)}</span><h2 id="wpTitle">${dayName(plan.day)} <small>/ 共约 ${plan.days} 天</small></h2></div>
+      <div class="wp-per">每天 <b>${plan.perDay}</b> 个新词 <button type="button" class="linkbtn" id="wpAdjust">调整</button></div>
+    </div>
+    <div class="wp-progress"><span class="plan-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+      <span>新词 <b>${plan.learned} / ${plan.size}</b></span><span>到期复习 <b>${plan.reviewsDue}</b></span></div>
+    <p class="wp-status${plan.passed ? " good-text" : plan.behind ? " warn-text" : ""}">${status}</p>
+    <details class="wp-list"><summary>今天的新词（${plan.size}）</summary><div class="wp-words">${words}</div></details>
+    <div class="wp-actions">
+      ${plan.passed ? `<button type="button" class="btn" id="wpNext">提前开始：${dayName(next)}</button>` : ""}
+      ${state && state.savedNew ? `<a class="btn" href="/review?saved=1">学收藏的生词（${state.savedNew}）</a>` : ""}
+    </div>`;
+}
+
+async function refreshPlan() {
+  if (SAVED) return;
+  try { plan = await api("/api/wordplan"); } catch { return; }
+  renderPlan();
+}
+async function savePlan(body) {
+  try { plan = await api("/api/wordplan", { method: "POST", body }); }
+  catch (e) { toast(e.message); return false; }
+  return true;
+}
+function chosenPerDay() {
+  const custom = Number($("#wpCustom")?.value);
+  if (custom) return Math.round(custom);
+  return Number($("#planPanel .wp-chip.on")?.dataset.perDay) || plan.perDay;
+}
+$("#planPanel").addEventListener("click", async e => {
+  const chip = e.target.closest("[data-per-day]");
+  if (chip) {
+    $$("#planPanel .wp-chip").forEach(c => c.classList.toggle("on", c === chip));
+    $("#wpCustom").value = "";
+    return;
+  }
+  if (e.target.id === "wpAdjust") { adjusting = true; renderPlan(); return; }
+  if (e.target.id === "wpCancel") { adjusting = false; renderPlan(); return; }
+  if (e.target.id === "wpStart") {
+    const book = $("#wpBook").value, perDay = chosenPerDay();
+    if (!(perDay >= 1 && perDay <= 40)) return toast("每天新词数要是 1 到 40 之间的整数。");
+    if (plan.ready && book !== plan.book && !(await confirmDialog("换一本词书？", { detail: "会从新词书的第 1 天开始。已经学过的词不受影响，照常复习。", ok: "换词书" }))) return;
+    if (!(await savePlan({ book, perDay }))) return;
+    adjusting = false;
+    return reload();
+  }
+  if (e.target.id === "wpNext") {
+    if (!(await savePlan({ next: true }))) return;
+    return reload();
+  }
+});
+$("#planPanel").addEventListener("change", async e => {  // a band chosen in the steps: saved at once
+  const field = e.target.id === "wpCurrent" ? "current" : e.target.id === "wpTarget" ? "target" : null;
+  if (!field) return;
+  try { setProfile(await api("/api/profile", { method: "POST", body: { [field]: e.target.value || null } })); }
+  catch (error) { return toast(error.message); }
+  const keep = { book: $("#wpBook")?.value, perDay: chosenPerDay() };
+  await refreshPlan();  // the recommended book follows the level and the target
+  if (keep.book && $("#wpBook")) $("#wpBook").value = keep.book;
+  toast("已保存");
+});
+$("#planPanel").addEventListener("input", e => { if (e.target.id === "wpCustom") $$("#planPanel .wp-chip").forEach(c => c.classList.remove("on")); });
+
+async function reload() {
+  try { state = await api(SAVED ? "/api/review?saved=1" : "/api/review"); } catch (e) { toast(e.message); return; }
+  plan = state.plan;
+  queue = state.cards;
+  total = queue.length;
+  finished = 0;
+  renderPlan();
+  showCard();
+  loadExamples();
 }
 
 // ✓ 认识 on any card: the word leaves review, stops being marked, and no 词书 offers it again.
@@ -199,7 +316,7 @@ async function markKnownAny() {
   if (card.isNew && state.reserve && state.reserve.length) queue.push(state.reserve.shift());
   else total -= 1;
   toast(`已标为认识：${card.en}`);
-  refreshSidebar(); syncProfile();
+  refreshSidebar(); syncProfile(); refreshPlan();
   showCard();
 }
 
@@ -214,6 +331,7 @@ async function markKnown() {
   else total -= 1;
   toast(`已标为认识：${card.en}`);
   refreshSidebar();
+  refreshPlan();
   showCard();
 }
 
@@ -271,6 +389,7 @@ async function grade(g) {
       total += 1;
     }
     refreshSidebar();
+    refreshPlan();
     showCard();
   } catch (e) {
     toast(e.message);
@@ -304,12 +423,20 @@ function replay() {
 async function showDone() {
   $("#card").hidden = true;
   if (finished) {  // the queue was loaded before this session's answers: ask again for the next due time
-    try { state = { ...state, ...(await api("/api/review")) }; } catch { /* keep the old numbers */ }
+    try { state = { ...state, ...(await api(SAVED ? "/api/review?saved=1" : "/api/review")) }; plan = state.plan; renderPlan(); }
+    catch { /* keep the old numbers */ }
   }
   const done = $("#done");
   done.hidden = false;
-  if (!state.total && !state.book) {
-    done.innerHTML = `<div class="empty">还没有要学的词。选一本词书，每天自动安排新词；或者在视频、文章里点单词，再点「收藏」。<br><a href="/wordbook">选词书</a> · <a href="/listening">去视频精听</a> · <a href="/reading">去文章精读</a></div>`;
+  if (!SAVED && plan && !plan.ready) { done.hidden = true; return; }  // the setup steps above say what to do
+  if (SAVED && !finished && !queue.length) {
+    done.innerHTML = `<div class="empty">收藏的生词都学过了。在视频、文章里点单词再点「收藏」，会出现在这里。<br><a href="/review">回到今天的计划</a></div>`;
+    return;
+  }
+  if (!SAVED && plan && plan.ready && plan.passed) {
+    done.innerHTML = `<div class="review-done-box"><h2>${dayName(plan.day)} · 已完成</h2>
+      <p>明天：${dayName(plan.day + 1)}</p><p>想多学一点，可以在上面提前开始下一天。</p>
+      <div class="review-done-links"><a class="btn" href="/vocab">单词本</a><a class="btn primary" href="/listening">去视频精听</a></div></div>`;
     return;
   }
   const next = state.nextDue && new Date(Math.max(state.nextDue * 1000, Date.now()));
@@ -318,7 +445,7 @@ async function showDone() {
   done.innerHTML = `<div class="review-done-box">
     <h2>${finished ? `今天复习了 ${finished} 次，完成了` : "现在没有要复习的词"}</h2>
     <p>${nextText}${more > 0 ? ` 还有 ${more} 个新词明天继续。` : ""}</p>
-    <div class="review-done-links"><a class="btn" href="/wordbook">词书</a><a class="btn" href="/vocab">我的生词</a><a class="btn primary" href="/listening">去视频精听</a></div>
+    <div class="review-done-links"><a class="btn" href="/vocab">单词本</a><a class="btn primary" href="/listening">去视频精听</a></div>
   </div>`;
 }
 
@@ -342,14 +469,7 @@ document.addEventListener("keydown", event => {
   if (revealed && ["1", "2", "3", "4"].includes(event.key)) { event.preventDefault(); grade(["again", "hard", "good", "easy"][+event.key - 1]); }
 });
 
-(async () => {
-  try { state = await api("/api/review"); } catch (e) { toast(e.message); return; }
-  queue = state.cards;
-  total = queue.length;
-  renderBreakdown();
-  showCard();
-  loadExamples();
-})();
+reload();
 </script>
 </body>
 </html>

@@ -21,6 +21,15 @@ def _usage_file(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _activity_log(tmp_path, monkeypatch):
+    """Practice that tests log (an essay marked, a sentence shadowed…) goes to a temporary file, never to
+    library/activity.json, where it would count as the learner's own work in 我的目标."""
+    from ielts_study import plan
+
+    monkeypatch.setattr(plan, "ACTIVITY_PATH", tmp_path / "activity.json")
+
+
+@pytest.fixture(autouse=True)
 def _standard_offline_engine(monkeypatch):
     """Tests run the Argos path even on a Mac that has the enhanced model installed."""
     from ielts_study import local_mt
@@ -34,3 +43,11 @@ def _grammar_book(tmp_path, monkeypatch):
     from ielts_study import grammar
 
     monkeypatch.setattr(grammar, "BOOK_PATH", tmp_path / "grammar.json")
+
+
+@pytest.fixture(autouse=True)
+def _shadow_state(tmp_path, monkeypatch):
+    """The shadowing difficulty state from tests goes to a temporary file, never to library/speaking/shadow.json."""
+    from ielts_study import speaking
+
+    monkeypatch.setattr(speaking, "STATE_PATH", tmp_path / "shadow.json")

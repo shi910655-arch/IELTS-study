@@ -216,6 +216,22 @@ def save_attempt(aid: str, result: dict) -> dict:
     return result
 
 
+def dismiss(aid: str, n: int) -> bool:
+    """Take a wrongly answered question out of 错题本 (the attempt stays; the next attempt starts afresh)."""
+    if not reading.ARTICLE_ID.match(aid or ""):
+        return False
+    with _lock:
+        attempt = load_attempt(aid)
+        if not attempt or not any(r.get("n") == n and not r.get("right") for r in attempt["results"]):
+            return False
+        attempt["dismissed"] = sorted(set(attempt.get("dismissed") or []) | {n})
+        path = _attempt_path(aid)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(attempt, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+    return True
+
+
 def overview(article: dict) -> dict:
     """What the article page needs: the questions and the latest marked attempt."""
     groups = groups_for(article)
@@ -259,8 +275,9 @@ def mistakes() -> list[dict]:
         if len(numbered) != attempt.get("total"):
             continue
         cues = data.get("cues", [])
+        dismissed = set(attempt.get("dismissed") or [])
         for r in attempt["results"]:
-            if r.get("right") or r.get("n") not in numbered:
+            if r.get("right") or r.get("n") not in numbered or r.get("n") in dismissed:
                 continue
             g, item = numbered[r["n"]]
             question = "" if g["type"] == "headings" else item["q"]  # headings: the page names the paragraph

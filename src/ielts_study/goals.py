@@ -15,8 +15,10 @@ from . import plan
 from .placement import BAND_VOCAB, load_profile
 
 # daily amounts that can be adjusted one by one, with the largest value accepted
-QUOTA_KEYS = {"newWords": plan.MAX_NEW_PER_DAY, "listenMin": 240, "dictation": 200, "readMin": 240}
+QUOTA_KEYS = {"newWords": plan.MAX_NEW_PER_DAY, "listenMin": 240, "dictation": 200, "readMin": 240, "quiz": 10,
+              "shadow": 200, "speak": 20, "essays": 14}  # essays: per week
 STAGE_IDS = [s["id"] for s in plan.STAGES]
+CAN_SKIP = {"quiz", "shadow", "speak", "essays"}  # 0 takes the item out of today's plan
 
 
 def _days_left(profile: dict, now: float) -> int | None:
@@ -73,7 +75,7 @@ def clean_overrides(value) -> dict:
         return out
     for key, top in QUOTA_KEYS.items():
         v = value.get(key)
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= top:
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and (0 if key in CAN_SKIP else 1) <= v <= top:
             out[key] = int(v)
     return out
 
@@ -85,8 +87,7 @@ def today(profile: dict | None = None, now: float | None = None) -> dict:
     used, mode = stage(profile)
     auto = plan.stage_for(profile.get("current"))
     words = new_words(profile, used, now)
-    recommended = {"newWords": words["count"], "listenMin": used["listenMin"],
-                   "dictation": used["dictation"], "readMin": used["readMin"]}
+    recommended = {"newWords": words["count"], **{k: used[k] for k in QUOTA_KEYS if k != "newWords"}}
     overrides = clean_overrides(profile.get("quotas"))
     current, target = profile.get("current"), profile.get("target")
     return {
@@ -102,3 +103,76 @@ def today(profile: dict | None = None, now: float | None = None) -> dict:
 def new_per_day(profile: dict | None = None, now: float | None = None) -> int:
     """Today's new-word limit, the same number on every page."""
     return today(profile, now)["quota"]["newWords"]
+
+
+# ------------------------------------------------------------------ the four skills
+# IELTS scores listening, reading, writing and speaking separately; the overall band is their average. Each skill
+# may have its own current and target band (profile["skills"]); a skill without one follows the overall band.
+SKILLS = [("listening", "听力", "/listening"), ("reading", "阅读", "/reading"), ("speaking", "口语", "/speaking"),
+          ("writing", "写作", "/writing")]
+SKILL_IDS = [s[0] for s in SKILLS]
+
+
+def ielts_overall(bands: list[float]) -> float:
+    """The official rounding: the mean to the nearest half band, .25 and .75 rounding up (6.25 → 6.5, 6.75 → 7)."""
+    mean = sum(bands) / len(bands)
+    return math.floor(mean * 2 + 0.5) / 2
+
+
+def effective(profile: dict, field: str) -> dict[str, float | None]:
+    """Each skill's current or target band: its own, else the overall one."""
+    own = profile.get("skills") or {}
+    out = {}
+    for s in SKILL_IDS:
+        value = (own.get(s) or {}).get(field)
+        out[s] = value if value is not None else profile.get(field)
+    return out
+
+
+def _half(value: float) -> float:
+    return math.floor(value * 2 + 0.5) / 2
+
+
+def practice_estimates() -> dict[str, dict]:
+    """A rough band per skill from recent practice (the last three scored tries): reading questions, and essays
+    and speaking answers marked by the API. Listening has no band-scored practice."""
+    from . import quiz, reading, speaking, writing
+
+    out = {}
+    tries = []
+    for a in reading.list_articles():
+        attempt = quiz.load_attempt(a["id"])
+        if attempt and attempt.get("band") is not None:
+            tries.append((attempt.get("at", 0), attempt["band"]))
+    essays = [(e["at"], e["overall"]) for e in writing.history() if e.get("overall") is not None]
+    answers = [(h.get("at", 0), (h.get("result") or {}).get("overall")) for h in speaking.history("test", 300)]
+    for skill, scored, source in (("reading", tries, "阅读题"), ("writing", essays, "作文批改"),
+                                  ("speaking", [x for x in answers if x[1] is not None], "口语模考")):
+        last = [b for _, b in sorted(scored)[-3:]]
+        if last:
+            out[skill] = {"band": _half(sum(last) / len(last)), "count": len(last), "source": source}
+    return out
+
+
+def skill_view(profile: dict) -> dict:
+    """The four skills for 我的目标: current, target, the gap, and an estimate from practice; the one with the
+    largest gap first in `focus`."""
+    current, target = effective(profile, "current"), effective(profile, "target")
+    own = profile.get("skills") or {}
+    estimates = practice_estimates()
+    rows = []
+    for skill, label, href in SKILLS:
+        c, t = current[skill], target[skill]
+        rows.append({"id": skill, "label": label, "href": href, "current": c, "target": t,
+                     "gap": round(t - c, 1) if c is not None and t is not None else None,
+                     "own": {k: (own.get(skill) or {}).get(k) is not None for k in ("current", "target")},
+                     "estimate": estimates.get(skill)})
+    gaps = sorted((r for r in rows if r["gap"] is not None and r["gap"] > 0), key=lambda r: -r["gap"])
+    if len(gaps) > 1 and gaps[0]["gap"] == gaps[1]["gap"]:
+        gaps = []  # no single skill is furthest behind
+    known_c = [current[s] for s in SKILL_IDS if current[s] is not None]
+    known_t = [target[s] for s in SKILL_IDS if target[s] is not None]
+    return {"skills": rows,
+            "overall": {"current": ielts_overall(known_c) if len(known_c) == 4 else profile.get("current"),
+                        "target": ielts_overall(known_t) if len(known_t) == 4 else profile.get("target")},
+            "focus": max(gaps, key=lambda r: r["gap"])["id"] if gaps else None}

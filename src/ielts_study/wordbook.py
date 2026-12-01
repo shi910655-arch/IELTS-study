@@ -69,12 +69,16 @@ def load_state() -> dict:
 
 def save_state(changes: dict) -> dict:
     with _lock:
-        s = load_state()
+        try:  # the file also holds the day plan (wordplan.py): keep it
+            raw = json.loads(state_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+        raw = raw if isinstance(raw, dict) else {}
         if "book" in changes:
-            s["book"] = changes["book"] if changes["book"] in BOOK_IDS else None
+            raw["book"] = changes["book"] if changes["book"] in BOOK_IDS else None
         config.LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-        state_path().write_text(json.dumps(s), encoding="utf-8")
-        return s
+        state_path().write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        return load_state()
 
 
 def books_for(lang: str) -> list[dict]:

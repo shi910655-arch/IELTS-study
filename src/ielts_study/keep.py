@@ -165,6 +165,17 @@ def record_dictation(vid: str, i: int, update) -> dict | None:
     return meta["dictation"][str(i)]
 
 
+def dismiss(vid: str, i: int) -> bool:
+    """Take a kept sentence out of the mistakes (its dictation record stays)."""
+    meta = load(vid)
+    record = (meta or {}).get("dictation", {}).get(str(i))
+    if not isinstance(record, dict):
+        return False
+    record["dismissed"] = True
+    save(meta)
+    return True
+
+
 def mistakes(skip: set[str]) -> list[dict]:
     """Mistakes from deleted videos (videos in `skip` are back in the library and listed from there)."""
     out = []
@@ -173,7 +184,7 @@ def mistakes(skip: set[str]) -> list[dict]:
             continue
         for i, r in (meta.get("dictation") or {}).items():
             c = (meta.get("cues") or {}).get(i)
-            if not c or not isinstance(r, dict) or r.get("score", 1) >= PASS:
+            if not c or not isinstance(r, dict) or r.get("score", 1) >= PASS or r.get("dismissed"):
                 continue
             out.append({
                 "videoId": meta["id"], "title": meta.get("title") or meta["id"], "i": int(i), "deleted": True,

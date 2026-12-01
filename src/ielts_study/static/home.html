@@ -10,13 +10,13 @@
 <div class="workspace">
   <aside class="workspace-nav"></aside>
   <main class="lang-home">
-    <!-- 首页：铺满整个页面，选择母语居中。字幕、短语和单词释义翻译成这种语言，界面也跟着换。 -->
-    <section class="lang-card" aria-labelledby="pickTitle">
-      <div class="lang-brand"><span class="lang-logo" aria-hidden="true"><b>IELTS</b><i></i></span>IELTS Study</div>
-      <h1 id="pickTitle">选择你的母语</h1>
-      <p class="lang-english">Choose your native language</p>
+    <!-- 首页：淡蓝到深蓝的渐变铺满整页，内容直接放在上面（不加卡片框）：大标题、选择母语、两个开始按钮。
+         字幕、短语和单词释义翻译成这种语言，界面也跟着换。 -->
+    <section class="lang-hero" aria-labelledby="brandTitle">
+      <h1 class="lang-title" id="brandTitle">IELTS-Study</h1>
 
       <div class="lang-field">
+        <p class="lang-label" id="pickTitle">选择你的母语 <span>Choose your native language</span></p>
         <button type="button" class="lang-select" id="langButton" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="pickTitle langValue">
           <span class="lang-value" id="langValue"><b id="langName">…</b><span id="langEnglish"></span></span>
           <span class="lang-chevron" aria-hidden="true"></span>
@@ -34,10 +34,10 @@
       <p class="lang-note" id="langNote"></p>
 
       <div class="lang-actions">
-        <a class="btn lang-go" href="/goals">先测一下水平</a>
-        <a class="btn primary lang-go" href="/listening">开始学习 <span aria-hidden="true">→</span></a>
+        <a class="lang-go" href="/goals/level">先测一下水平</a>
+        <a class="lang-go primary" href="/listening">开始学习 <span aria-hidden="true">→</span></a>
       </div>
-      <p class="lang-links"><a href="/settings/appearance">更多语言设置</a></p>
+      <p class="lang-links"><label>界面语言 <span class="select-wrap"><select class="lang-ui" id="uiLang" aria-label="界面语言"></select></span></label></p>
     </section>
   </main>
 </div>
@@ -52,6 +52,17 @@ function label(code) {
   return { code, name: NAME[code] || lang.nativeOptions[code],
            english: ENGLISH[code] || (lang.englishNames[code] || "").replace(/\s*\(.*\)$/, "") };
 }
+
+// 界面语言: the language of the buttons and labels, apart from the native language (which the translations use)
+async function showUiLanguage() {
+  const l = lang || await loadLanguage();
+  $("#uiLang").replaceChildren(...Object.entries(l.uiOptions || {}).map(([code, name]) => new Option(name, code)));
+  $("#uiLang").value = l.ui;
+}
+$("#uiLang").addEventListener("change", async e => {
+  try { await api("/api/language", { method: "POST", body: { ui: e.target.value } }); location.reload(); }
+  catch (error) { toast(error.message); }
+});
 
 function showCurrent() {
   const l = label(lang.native);
@@ -132,7 +143,7 @@ $("#langList").addEventListener("mousemove", event => {
 });
 document.addEventListener("click", event => { if (!event.target.closest(".lang-field")) open(false); });
 
-loadLanguage().then(l => { lang = l; showCurrent(); });
+loadLanguage().then(l => { lang = l; showCurrent(); showUiLanguage(); });
 </script>
 </body>
 </html>

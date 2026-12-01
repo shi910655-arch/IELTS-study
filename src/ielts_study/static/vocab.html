@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的生词</title>
+<title>单词本</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -14,43 +14,54 @@
     <div>
       <h1>单词</h1>
       <nav class="tabs word-tabs" id="wordTabs" aria-label="单词"></nav>
-      <p>你收藏、在词书里学过和标为「认识」的所有词，每个词只有一条记录。播放器标注、复习和词书进度都看这里的状态。</p>
+      <p>学过、收藏过和标为「认识」的所有词都在这里，一个词一行。点开看释义、例句和操作。</p>
     </div>
     <div class="vocab-head-actions">
       <button class="btn" id="csv" title="导出为 CSV，可导入 Anki">⤓ 导出 CSV</button>
     </div>
   </header>
-  <div class="section-h vocab-filters">
-    <div class="tabs" id="statusTabs">
-      <button class="btn on" data-status="all">全部</button>
-      <button class="btn" data-status="learning">学习中</button>
-      <button class="btn" data-status="known">已掌握</button>
-    </div>
-    <span class="select-wrap"><select class="btn" id="sourceFilter" aria-label="来源"></select></span>
-    <span class="muted" id="count"></span>
+
+  <div class="wb-filters">
+    <div class="wb-chips" role="group" aria-label="来源" id="sourceChips"></div>
+    <div class="wb-chips" role="group" aria-label="状态" id="statusChips"></div>
+    <input class="wb-search" id="search" type="search" placeholder="搜索单词或释义" autocomplete="off" spellcheck="false" aria-label="搜索单词或释义">
   </div>
-  <div class="vlist" id="list"></div>
+  <div class="wb-list" id="list"></div>
   </main>
 </div>
 <script src="/static/common.js"></script>
 <script>
-let items = [], status = "all", source = "all";
-const SOURCE_LABEL = { video: "视频", article: "文章", saved: "收藏", marked: "标记认识", core: "高频核心词", cet4: "四级", cet6: "六级",
-  ky: "考研", ielts: "雅思", toefl: "托福" };
-const STATUS_LABEL = { learning: "学习中", known: "已掌握", unseen: "未开始" };
+// 单词本: every record of the word ledger (words.py), one line each; details open on click.
+let items = [], source = "all", status = "all", query = "";
+const BOOK_LABEL = { core: "高频核心词", cet4: "四级", cet6: "六级", ky: "考研", ielts: "雅思", toefl: "托福" };
+const MINE = new Set(["video", "article", "saved"]);  // saved by you while watching or reading
+const STATUS_LABEL = { learning: "学习中", known: "已掌握" };
 
-// Review status from 今日复习: new, due now, or when it comes back.
+const isMine = v => (v.sources || []).some(s => MINE.has(s));
+const isBook = v => (v.sources || []).some(s => s in BOOK_LABEL);
+function originText(v) {
+  const s = v.sources || [];
+  if (s.includes("video")) return "视频";
+  if (s.includes("article")) return "文章";
+  if (s.includes("saved")) return "收藏";
+  const book = s.find(x => x in BOOK_LABEL);
+  if (book) return BOOK_LABEL[book];
+  return s.includes("marked") ? "标为认识" : "";
+}
+
+// When it comes back in 今天: new, due now, or the day (calendar days, not 24-hour periods).
 function srsLabel(v) {
-  if (v.status !== "learning") return "";
+  if (v.status === "known") return "已掌握";
   const srs = v.srs;
-  if (!srs) return "新词";
+  if (!srs) return "还没学";
   if (srs.due * 1000 <= Date.now()) return "待复习";
-  // count calendar days, not 24-hour periods: due at 12:00 tomorrow is 明天 even if that is 23 hours away
   const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((midnight(new Date(srs.due * 1000)) - midnight(new Date())) / 86400000);
   const when = days === 0 ? "今天稍后" : days === 1 ? "明天" : `${days} 天后`;
   return `${srs.ivl >= 21 ? "已记牢 · " : ""}${when}复习`;
 }
+const firstSense = zh => String(zh || "").split(/[;；\n]/)[0].trim();
+
 const clipAudio = new Audio();
 let clipEnd = null;
 clipAudio.addEventListener("timeupdate", () => { if (clipEnd !== null && clipAudio.currentTime >= clipEnd) { clipAudio.pause(); clipEnd = null; } });
@@ -60,30 +71,46 @@ function playClip(clip) {
   if (!clipAudio.src.endsWith(clip.src)) { clipAudio.src = clip.src; clipAudio.addEventListener("loadedmetadata", go, { once: true }); clipAudio.load(); }
   else go();
 }
-function shownItems() {
-  return items.filter(v => (status === "all" || v.status === status) && (source === "all" || (v.sources || []).includes(source)));
+
+function matches(v) {
+  if (source === "mine" && !isMine(v)) return false;
+  if (source === "book" && !isBook(v)) return false;
+  if (status !== "all" && v.status !== status) return false;
+  if (query) {
+    const q = query.toLowerCase();
+    if (!v.en.toLowerCase().includes(q) && !String(v.zh || "").toLowerCase().includes(q)) return false;
+  }
+  return true;
 }
-function renderSources() {
-  const used = [...new Set(items.flatMap(v => v.sources || []))];
-  $("#sourceFilter").replaceChildren(new Option("全部来源", "all"), ...used.map(s => new Option(SOURCE_LABEL[s] || s, s)));
-  $("#sourceFilter").value = used.includes(source) ? source : "all";
+function chips(box, options, value, attr) {
+  box.innerHTML = options.map(([id, label, n]) =>
+    `<button type="button" class="wb-chip${id === value ? " on" : ""}" data-${attr}="${id}" aria-pressed="${id === value}">${label}${n === undefined ? "" : ` <b>${n}</b>`}</button>`).join("");
 }
-function render() {
-  const shown = shownItems();
-  $("#count").textContent = `${shown.length} 个`;
-  $("#list").innerHTML = shown.length ? shown.map(v => `
-    <div class="vitem">
-      <div>
-        <div class="h"><b>${esc(v.en)}</b>${v.phonetic ? `<span class="muted" style="color:var(--muted);font-size:13px">/${esc(v.phonetic)}/</span>` : ""}
-          ${v.type === "phrase" ? `<span class="badge phrase">短语</span>` : ""}
-          <span class="status-badge ${v.status}">${STATUS_LABEL[v.status]}</span>
-          <span class="vocab-srs">${srsLabel(v)}</span></div>
-        ${v.zh ? `<div>${esc(v.zh)}</div>` : ""}
-        ${v.note ? `<div style="color:var(--muted);font-size:13px">${esc(v.note)}</div>` : ""}
-        <div class="source-tags">来源：${(v.sources || []).map(s => esc(SOURCE_LABEL[s] || s)).join(" · ")}</div>
-      </div>
+function renderFilters() {
+  chips($("#sourceChips"), [["all", "全部", items.length], ["mine", "我收藏的", items.filter(isMine).length],
+    ["book", "词书", items.filter(isBook).length]], source, "source");
+  chips($("#statusChips"), [["all", "所有状态"], ["learning", "学习中"], ["known", "已掌握"]], status, "status");
+}
+
+function rowHtml(v) {
+  const book = (v.sources || []).find(x => x in BOOK_LABEL);
+  return `<details class="wb-row ${v.status}">
+    <summary>
+      <b class="wb-en">${esc(v.en)}</b>
+      <span class="wb-zh">${esc(firstSense(v.zh))}</span>
+      <span class="wb-origin">${esc(originText(v))}</span>
+      <span class="wb-when${v.srs && v.srs.due * 1000 <= Date.now() && v.status !== "known" ? " due" : ""}">${srsLabel(v)}</span>
+    </summary>
+    <div class="wb-detail">
+      <div class="wb-head">${v.phonetic ? `<span class="muted">/${esc(v.phonetic)}/</span>` : ""}
+        ${v.type === "phrase" ? `<span class="badge phrase">短语</span>` : ""}
+        <span class="status-badge ${v.status}">${STATUS_LABEL[v.status] || ""}</span>
+        ${book && isMine(v) ? `<span class="muted">词书：${esc(BOOK_LABEL[book])}</span>` : ""}</div>
+      ${v.zh ? `<div>${esc(v.zh)}</div>` : ""}
+      ${v.note ? `<div class="muted wb-note">${esc(v.note)}</div>` : ""}
+      ${v.sentence ? `<div class="sent">${esc(v.sentence)}${v.sentenceZh ? `<br>${esc(v.sentenceZh)}` : ""}</div>` : ""}
       <div class="ops">
-        <button class="iconbtn" data-speak="${esc(v.en)}">🔊</button>
+        <button class="iconbtn" data-speak="${esc(v.en)}">🔊 发音</button>
         ${v.clip ? `<button class="iconbtn" data-clip="${esc(v.en)}" title="播放原句的原声">🎧 原声</button>` : ""}
         ${v.videoId && !v.videoGone ? `<a class="iconbtn" href="/player/${encodeURIComponent(v.videoId)}?t=${v.time}">▶ 原句</a>` : ""}
         ${v.articleId ? `<a class="iconbtn" href="/reading/${encodeURIComponent(v.articleId)}#s${v.sentenceIndex || 0}">▤ 原文</a>` : ""}
@@ -92,22 +119,36 @@ function render() {
           : `<button class="iconbtn" data-known="${esc(v.en)}" data-on="1" title="不再复习，也不再标为难词">✓ 认识</button>`}
         <button class="iconbtn" data-del="${esc(v.en)}">删除</button>
       </div>
-      ${v.sentence ? `<div class="sent">${esc(v.sentence)}<br>${esc(v.sentenceZh || "")}</div>` : ""}
-    </div>`).join("") : `<div class="empty">这里暂时没有词。在视频、文章里点单词再点「收藏」，或者选一本词书。</div>`;
+    </div>
+  </details>`;
 }
-async function load() { items = await api("/api/vocab"); renderSources(); render(); }
+function render() {
+  renderFilters();
+  const shown = items.filter(matches);
+  $("#list").innerHTML = shown.length ? shown.map(rowHtml).join("")
+    : `<div class="empty">${items.length ? "没有符合条件的词。" : "单词本还是空的。在视频、文章里点单词再点「收藏」，或者在「今天」里开始学词书。"}</div>`;
+}
+async function load() {
+  items = await api("/api/vocab");
+  items.sort((a, b) => (b.added || 0) - (a.added || 0));  // newest first
+  render();
+}
+
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-status]");
-  if (t) { status = t.dataset.status; $$("[data-status]").forEach(b => b.classList.toggle("on", b === t)); render(); }
+  const sc = e.target.closest("[data-source]");
+  if (sc) { source = sc.dataset.source; return render(); }
+  const st = e.target.closest("[data-status]");
+  if (st) { status = st.dataset.status; return render(); }
   const sp = e.target.closest("[data-speak]");
-  if (sp) speak(sp.dataset.speak);
+  if (sp) return speak(sp.dataset.speak);
   const cl = e.target.closest("[data-clip]");
-  if (cl) playClip(items.find(v => v.en === cl.dataset.clip)?.clip);
+  if (cl) return playClip(items.find(v => v.en === cl.dataset.clip)?.clip);
   const k = e.target.closest("[data-known]");
   if (k) {
     try { setProfile(await api("/api/known", { method: "POST", body: { en: k.dataset.known, known: k.dataset.on === "1" } })); }
     catch (err) { return toast(err.message); }
     await load(); refreshSidebar();
+    return;
   }
   const d = e.target.closest("[data-del]");
   if (d && await confirmDialog(`删除「${d.dataset.del}」吗？`, { detail: "它的复习进度会一起删除。已经标为认识的词仍然算认识。", ok: "删除", danger: true })) {
@@ -115,13 +156,13 @@ document.addEventListener("click", async e => {
     await load(); refreshSidebar();
   }
 });
-$("#sourceFilter").onchange = () => { source = $("#sourceFilter").value; render(); };
+$("#search").addEventListener("input", e => { query = e.target.value.trim(); render(); });
 $("#csv").onclick = () => {
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["英文", "音标", "中文", "说明", "例句", "例句翻译"], ...shownItems().map(v => [v.en, v.phonetic, v.zh, v.note, v.sentence, v.sentenceZh])];
+  const rows = [["英文", "音标", "中文", "说明", "例句", "例句翻译"], ...items.filter(matches).map(v => [v.en, v.phonetic, v.zh, v.note, v.sentence, v.sentenceZh])];
   const blob = new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "我的生词.csv"; a.click();
+  a.href = URL.createObjectURL(blob); a.download = "单词本.csv"; a.click();
 };
 load();
 </script>

@@ -70,14 +70,15 @@ window.addEventListener("storage", event => {
 const workspaceNav = $(".workspace-nav");
 // Sidebar: the brand opens the home page; study tools are grouped by skill.
 const NAV_GROUPS = [
-  ["listen", "听力", [["/listening", "视频精听", "import"], ["/mistakes", "错句本", "mistakes"]]],
+  ["listen", "听力", [["/listening", "视频精听", "import"]]],
   ["words", "单词", [["/review", "单词", "review"]]],
   ["read", "阅读", [["/reading", "文章精读", "reading"]]],
   ["speak", "口语", [["/speaking", "口语练习", "speaking"]]],
   ["write", "写作", [["/writing", "作文默写", "writing"]]],
 ];
 // 单词 is one entry with four tabs; every word page shows them (in the element with id="wordTabs").
-const WORD_TABS = [["/review", "今日复习"], ["/wordbook", "词书"], ["/vocab", "我的生词"], ["/sentences", "句子收藏"]];
+// 今天: the word plan and the reviews; 单词本: every word. (词书 is chosen in 今天's plan; 句子收藏 is a 跟读 source.)
+const WORD_TABS = [["/review", "今天"], ["/vocab", "单词本"]];
 function renderWordTabs() {
   const nav = $("#wordTabs");
   if (!nav) return;
@@ -92,8 +93,8 @@ if (workspaceNav) {
   let current = location.pathname;
   if (current.startsWith("/player/") || current === "/index.html") current = "/listening";
   if (current.startsWith("/reading/")) current = "/reading";
-  if (current === "/level") current = "/goals";
-  if (["/wordbook", "/vocab", "/sentences"].includes(current)) current = "/review";
+  if (current === "/level" || current.startsWith("/goals/")) current = "/goals";
+  if (current === "/vocab") current = "/review";
   const link = (href, label, icon) => `
     <a class="workspace-link" href="${href}"${href === current ? ' aria-current="page"' : ""}>
       <span class="nav-icon nav-${icon}" aria-hidden="true"></span><span>${label}</span>
@@ -110,7 +111,8 @@ if (workspaceNav) {
       <span class="goal-card-bar" aria-hidden="true"><i id="goalBar"></i></span>
       <span class="goal-card-meta" id="goalMeta"></span>
     </a>
-    <nav class="workspace-groups" aria-label="主要导航">${NAV_GROUPS.map(([id, title, links]) => `
+    <nav class="workspace-groups" aria-label="主要导航">
+      <div class="workspace-links nav-top">${link("/mistakes", "错题本", "mistakes")}</div>${NAV_GROUPS.map(([id, title, links]) => `
       <section class="nav-group nav-group-${id}" aria-labelledby="navGroup-${id}">
         <div class="nav-group-title" id="navGroup-${id}">${title}</div>
         <div class="workspace-links">${links.map(([href, label, icon]) => link(href, label, icon)).join("")}</div>
@@ -141,7 +143,8 @@ async function refreshSidebar() {
   const badge = $("#mistakeBadge");
   badge.hidden = !info.mistakes;
   badge.textContent = info.mistakes > 99 ? "99+" : info.mistakes;
-  badge.title = `${info.mistakes} 句待重练`;
+  const parts = info.mistakeParts || {};
+  badge.title = `听写 ${parts.dictation ?? 0} · 语法改错 ${parts.grammar ?? 0} · 阅读 ${parts.reading ?? 0}`;
   const reviewBadge = $("#reviewBadge");
   reviewBadge.hidden = !info.review;
   reviewBadge.textContent = info.review > 99 ? "99+" : info.review;
@@ -408,7 +411,7 @@ async function toggleSentence(btn, payload) {
   const id = savedSentences.get(payload.text);
   try {
     if (id) { await api(`/api/sentences/${id}`, { method: "DELETE" }); savedSentences.delete(payload.text); toast("已取消收藏这句"); }
-    else { const s = await api("/api/sentences", { method: "POST", body: payload }); savedSentences.set(payload.text, s.id); toast("已收藏到「句子收藏」"); }
+    else { const s = await api("/api/sentences", { method: "POST", body: payload }); savedSentences.set(payload.text, s.id); toast("已收藏，可以在口语练习里跟读"); }
   } catch (e) { return toast(e.message); }
   showSentenceSaved(btn, savedSentences.has(payload.text));
 }
@@ -583,6 +586,92 @@ function showDialog(message, { detail = "", ok = "确定", cancel = "取消", da
   });
 }
 function confirmDialog(message, options = {}) { return showDialog(message, options); }
+// ---------- 配置 API on the page that needs it (marking, questions, phrase-by-phrase translation): provider, key
+// and model, tested and saved without leaving the page. Settings → 模型与服务 has the full list.
+async function openApiSetup() {
+  let s;
+  try { s = await api("/api/settings"); } catch (error) { await alertDialog(error.message); return false; }
+  return new Promise(resolve => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "app-dialog api-setup";
+    const start = s.engine === "api" && s.providers.some(p => p.id === s.provider) ? s.provider : "deepseek";
+    dialog.innerHTML = `
+      <p class="app-dialog-msg">设置 API</p>
+      <p class="app-dialog-detail">用来按雅思标准打分、改写、出题和逐个短语翻译，按服务商的价格计费。密钥只保存在这台电脑上。</p>
+      <div class="api-fields">
+        <label class="api-field"><span>服务商</span><span class="select-wrap"><select class="btn" name="provider">${s.providers.map(p =>
+          `<option value="${p.id}"${p.id === start ? " selected" : ""}>${esc(p.name)}${p.hasApiKey ? " ✓" : ""}</option>`).join("")}</select></span></label>
+        <label class="api-field" data-only="custom"><span>API 地址</span><input name="baseUrl" type="url" placeholder="https://…/v1" autocomplete="off" spellcheck="false"></label>
+        <label class="api-field"><span>API Key <a class="api-console" target="_blank" rel="noopener">去服务商那里获取</a></span>
+          <input name="apiKey" type="password" autocomplete="off" spellcheck="false" maxlength="4096"></label>
+        <label class="api-field"><span>模型</span><input name="model" autocomplete="off" spellcheck="false" maxlength="200"></label>
+      </div>
+      <p class="api-msg" aria-live="polite"></p>
+      <div class="app-dialog-actions">
+        <button type="button" class="btn" data-act="cancel">取消</button>
+        <button type="button" class="btn" data-act="test">测试连接</button>
+        <button type="button" class="btn primary" data-act="save">保存</button>
+      </div>`;
+    const field = name => dialog.querySelector(`[name="${name}"]`);
+    const provider = () => s.providers.find(p => p.id === field("provider").value);
+    const message = (text, bad = false) => { const m = $(".api-msg", dialog); m.textContent = text; m.classList.toggle("err", bad); };
+    const fill = () => {
+      const p = provider();
+      dialog.querySelector('[data-only="custom"]').hidden = p.id !== "custom";
+      field("baseUrl").value = p.baseUrl || "";
+      field("model").value = p.model || "";
+      field("apiKey").value = "";
+      field("apiKey").placeholder = p.hasApiKey ? "已经保存过，留空就用原来的" : "粘贴服务商给你的 API Key";
+      const link = $(".api-console", dialog);
+      link.hidden = !p.console;
+      if (p.console) link.href = p.console;
+      message("");
+    };
+    fill();
+    field("provider").onchange = fill;
+    let saved = false;
+    dialog.addEventListener("click", async e => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (e.target === dialog || act === "cancel") { dialog.close(); return; }
+      if (!act) return;
+      const p = provider();
+      const body = { engine: "api", provider: p.id, baseUrl: p.id === "custom" ? field("baseUrl").value.trim() : p.baseUrl,
+                     model: field("model").value.trim(), apiKey: field("apiKey").value.trim() };
+      if (!body.model) { message("请填写模型名称。", true); field("model").focus(); return; }
+      $$("[data-act]", dialog).forEach(b => { b.disabled = true; });
+      message(act === "test" ? "正在测试连接…" : "正在保存…");
+      try {
+        await api(act === "test" ? "/api/settings/test" : "/api/settings", { method: "POST", body });
+        if (act === "test") message("连接成功，可以保存。");
+        else { saved = true; dialog.close(); }
+      } catch (error) { message(error.message, true); }
+      finally { $$("[data-act]", dialog).forEach(b => { b.disabled = false; }); }
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (saved) { toast("API 已保存"); window.dispatchEvent(new Event("providerschange")); }
+      resolve(saved);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    field(s.providers.find(p => p.id === start)?.hasApiKey ? "model" : "apiKey").focus();
+  });
+}
+// any button with data-api-setup opens it; the page reloads so it can use the API at once
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-api-setup]");
+  if (!b) return;
+  e.preventDefault();
+  if (await openApiSetup()) location.reload();
+});
+
+// A band chosen on the spot (current or target): the same options as 我的目标
+const BAND_CHOICES = ["3", "3.5", "4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9"];
+function bandSelectHtml(id, value, label) {
+  return `<span class="select-wrap"><select class="btn band-select" id="${id}" aria-label="${label}"><option value="">未设置</option>${BAND_CHOICES.map(b =>
+    `<option value="${b}"${value !== null && value !== undefined && +b === +value ? " selected" : ""}>${b} 分</option>`).join("")}</select></span>`;
+}
+
 function alertDialog(message) { return showDialog(message, { alert: true, ok: "知道了" }); }
 
 // A bar saying the content was translated into another language than the learner's, with a button to switch.

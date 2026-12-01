@@ -21,7 +21,7 @@
           <input id="url" type="url" aria-label="视频链接" placeholder="粘贴视频或播客链接：YouTube、Bilibili、TED、Apple Podcasts、小宇宙…" autocomplete="off">
         </div>
         <div class="composer-actions">
-          <a class="import-quality" href="/settings/data#download">下载上限 <b id="importQuality"></b></a>
+          <label class="import-quality">下载上限 <span class="select-wrap"><select class="btn" id="importQuality" aria-label="下载上限"></select></span></label>
           <label class="import-translator" hidden>
             <span>API</span>
             <span class="select-wrap"><select class="btn" id="translator" aria-label="API 模型"></select></span>
@@ -175,7 +175,8 @@ $("#pasteBtn").addEventListener("click", async () => {
 
 function showImportQuality() {
   const quality = readPreference("quality");
-  $("#importQuality").textContent = preferenceOptions.quality.find(([value]) => value === quality)[1];
+  $("#importQuality").replaceChildren(...preferenceOptions.quality.map(([value, label]) => new Option(label, value)));
+  $("#importQuality").value = quality;
 }
 
 showImportQuality();
@@ -254,7 +255,11 @@ async function loadTranslator() {
 
 $("#translator").addEventListener("change", async event => {
   const choice = event.target.value;
-  if (choice === MANAGE) { location.href = "/settings/services#translation"; return; }
+  if (choice === MANAGE) {  // add or change an API right here
+    event.target.value = translatorValue(translatorState);
+    if (await openApiSetup()) loadTranslator();
+    return;
+  }
   const [provider, model] = choice.split("|");
   const body = choice === "local" ? { engine: "local" } : { engine: "api", provider, model };
   const label = event.target.selectedOptions[0].text;
@@ -268,6 +273,10 @@ $("#translator").addEventListener("change", async event => {
   } finally {
     event.target.disabled = importing;
   }
+});
+$("#importQuality").addEventListener("change", e => {
+  try { localStorage.setItem("quality", e.target.value); } catch { /* private mode: this page only */ }
+  toast(`下载上限：${e.target.selectedOptions[0].text}`);
 });
 window.addEventListener("pageshow", event => { if (event.persisted) loadTranslator(); });
 loadTranslator();

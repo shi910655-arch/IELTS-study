@@ -164,7 +164,7 @@ function resultHtml(entry) {
   const aiMarks = quoteMarks(entry.essay, r.corrections || []);
   if (r.local) return `
     <div class="band-head"><b>${(r.grammar || []).length}</b><span>处可能的语法错误 · ${entry.words} 词${entry.seconds ? ` · 用时 ${fmtTime(entry.seconds)}` : ""}</span></div>
-    <p class="muted">没有配置 API，所以只做了本地语法检查，不估分。<a href="/settings/services#translation">去设置里配置 API</a>，就能按雅思四项标准打分、改用词和结构。</p>
+    <p class="muted">没有配置 API，所以只做了本地语法检查，不估分。<button type="button" class="linkbtn" data-api-setup>设置 API</button>，就能按雅思四项标准打分、改用词和结构。</p>
     ${grammarHtml(entry.essay, r.grammar, r.range, { title: "逐句改错" })}
     ${practiceLink(r.grammar)}`;
   return `
@@ -182,7 +182,7 @@ function resultHtml(entry) {
     ${r.grammar ? grammarHtml(entry.essay, r.grammar, r.range, { title: "本地语法检查（AI 没提到的）", skip: aiMarks }) + practiceLink(r.grammar) : ""}`;
 }
 function practiceLink(found) {
-  return found && found.length ? `<p><a class="btn" href="/mistakes#grammar">去错句本练习改这些句子</a></p>` : "";
+  return found && found.length ? `<p><a class="btn" href="/mistakes#grammar">去错题本练习改这些句子</a></p>` : "";
 }
 async function submit() {
   const essay = $("#essay").value.trim();
@@ -215,7 +215,7 @@ async function renderGrammarStats() {
   $("#grammarStats").innerHTML = `<h3>我的常见语法错误</h3>
     <div class="grammar-stats">${g.stats.types.slice(0, 6).map(t => `
       <div class="grammar-stat"><b>${esc(t.name)}</b><span>一共 ${t.total} 处 · 最近 3 次 ${t.recent} 处${t.trend ? ` · ${arrow[t.trend]}` : ""}</span></div>`).join("")}</div>
-    <p class="muted">统计来自本地语法检查（作文和口语模考）。${g.total ? `错句本里有 ${g.total} 句可以练习改错，今天要复习 ${g.due.length} 句。 <a href="/mistakes#grammar">去练习</a>` : ""}</p>`;
+    <p class="muted">统计来自本地语法检查（作文和口语模考）。${g.total ? `错题本里有 ${g.total} 句可以练习改错，今天要复习 ${g.due.length} 句。 <a href="/mistakes#grammar">去练习</a>` : ""}</p>`;
 }
 function renderHistory() {
   $("#mineResult").innerHTML = "";
@@ -265,7 +265,7 @@ $("#submit").addEventListener("click", submit);
   info = await api("/api/writing");
   if (!info.hasApi) {
     $("#apiNote").hidden = false;
-    $("#apiNote").innerHTML = `没有配置 API 时，提交后做本地语法检查（不估分）；按雅思标准打分和改写需要先<a href="/settings/services#translation">配置 API</a>。`;
+    $("#apiNote").innerHTML = `没有配置 API 时，提交后做本地语法检查（不估分）；按雅思标准打分和改写需要先<button type="button" class="linkbtn" data-api-setup>配置 API</button>。`;
     $("#submit").textContent = "本地语法检查";
   }
   showTab(["task2", "task1", "letter", "mine"].includes(pref("writingTab", "task2")) ? pref("writingTab", "task2") : "task2");

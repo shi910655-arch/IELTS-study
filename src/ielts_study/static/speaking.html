@@ -32,11 +32,22 @@
         <div class="tabs" id="sourceTabs">
           <button type="button" class="btn" data-source="video">我的视频原句</button>
           <button type="button" class="btn" data-source="passage">分级阅读句子</button>
+          <button type="button" class="btn" data-source="saved">我收藏的句子</button>
         </div>
         <label class="speak-check"><input type="checkbox" id="hideText"> 先不看原文</label>
+        <label class="speak-pick" id="levelPickBox">难度
+          <select id="levelPick">
+            <option value="auto">自动</option>
+            <option value="easy">简单</option>
+            <option value="mid">中等</option>
+            <option value="hard">较难</option>
+          </select>
+        </label>
+        <span class="muted speak-level-note" id="levelNote"></span>
       </div>
       <article class="speak-card" id="shadowCard">
         <div class="speak-meta" id="sentMeta"></div>
+        <button type="button" class="linkbtn speak-unsave" id="unsave" hidden>取消收藏</button>
         <p class="speak-sentence" id="sentText"></p>
         <p class="speak-zh" id="sentZh"></p>
         <div class="speak-actions">
@@ -48,7 +59,7 @@
         <div class="speak-level" id="shadowLevel" hidden><i></i></div>
         <div class="speak-result" id="shadowResult" aria-live="polite"></div>
       </article>
-      <p class="settings-help">听完原句后跟着读，读完再按一次按钮或空格键停止；最长录 30 秒。识别用的是设置里选的语音识别模型。</p>
+      <p class="settings-help">听完原句后跟着读，读完再按一次按钮或空格键停止；最长录 30 秒。识别用的是设置里选的语音识别模型。低于 70% 的句子第二天会再出现，读到 85% 才算过关。</p>
     </section>
 
     <!-- 口语模考 -->
@@ -166,51 +177,184 @@ function playClip(src, start, end) {
 function playBlob(blob) { stopModel(); model.src = URL.createObjectURL(blob); model.play().catch(() => {}); }
 
 // ---------------------------------------------------------------- shadowing
-async function loadSentences() {
+let level = null;
+const TIER_NAMES = ["入门档", "基础档", "进阶档", "高阶档"];  // speaking.TIERS: the share of easy / medium / hard sentences
+async function loadSentences(choice) {
   $("#sentText").textContent = "正在挑句子…";
-  const out = await api(`/api/speaking/sentences?source=${source}`);
+  const out = await api(`/api/speaking/sentences?source=${source}${choice ? `&level=${choice}` : ""}`);
   sentences = out.sentences;
   sentIndex = 0;
+  level = out.level;
+  renderLevel();
   if (!sentences.length && source === "video") { source = "passage"; renderSourceTabs(); return loadSentences(); }
+  if (!sentences.length && source === "saved") {
+    $("#sentMeta").textContent = "";
+    $("#sentText").textContent = "还没有收藏的句子。在播放器或文章里，点句子末尾的 ☆ 收藏，就能在这里跟读。";
+    $("#sentZh").hidden = true;
+    $("#unsave").hidden = true;
+    return;
+  }
   showSentence();
 }
 function renderSourceTabs() {
   $$("#sourceTabs .btn").forEach(b => b.classList.toggle("on", b.dataset.source === source));
   $("#sourceTabs [data-source=video]").disabled = !info.videoSentences;
   $("#sourceTabs [data-source=video]").title = info.videoSentences ? "" : "导入视频后才有视频原句";
+  $("#sourceTabs [data-source=saved]").title = info.savedSentences ? `${info.savedSentences} 句` : "在播放器或文章里点句子末尾的 ☆ 收藏";
+}
+// 难度: automatic (from the speaking band, one step up or down with the recent scores) or the learner's own.
+function renderLevel() {
+  const saved = source === "saved";  // your own sentences are not filtered
+  $("#levelPickBox").hidden = saved;
+  $("#levelNote").hidden = saved || !level;
+  if (saved || !level) return;
+  $("#levelPick").value = level.choice;
+  if (level.choice !== "auto") { $("#levelNote").textContent = "只出这一档的句子"; return; }
+  const step = level.tier - level.base;
+  const from = level.band != null ? `按口语 ${level.band} 分` : "还没设口语水平";
+  const moved = step > 0 ? " · 成绩好，升过档" : step < 0 ? " · 有点吃力，降过档" : "";
+  const name = TIER_NAMES[level.tier] || "";
+  $("#levelNote").textContent = `${name} · ${from}${moved} · 每读 ${level.stepAfter} 句按成绩调整`;
+  if (level.moved === "up") toast(`最近读得很好，难度升到「${name}」`);
+  if (level.moved === "down") toast(`最近有点吃力，难度降到「${name}」`);
+  level.moved = "";
 }
 function current() { return sentences[sentIndex]; }
+function showMeta() {
+  const s = current();
+  const kind = s.source === "video" ? "视频原句" : s.source === "saved" ? "我收藏的" : "分级阅读";
+  const label = s.title ? `${kind} · ${s.title}` : kind;
+  $("#sentMeta").textContent = s.retry ? `重练 · 上次 ${Math.round(s.lastScore * 100)}% · ${label}` : label;
+  $("#sentMeta").classList.toggle("retry", !!s.retry);
+}
 function showSentence() {
   const s = current();
   $("#shadowResult").innerHTML = "";
   $("#playMine").disabled = true;
+  lastGraded = lastRec = null;
   if (!s) { $("#sentText").textContent = "没有可以跟读的句子。"; return; }
-  $("#sentMeta").textContent = s.source === "video" ? `视频原句 · ${s.title}` : `分级阅读 · ${s.title}`;
+  showMeta();
+  $("#unsave").hidden = s.source !== "saved";
   $("#sentText").textContent = s.text;
   $("#sentText").classList.toggle("blurred", $("#hideText").checked);
   $("#sentZh").textContent = s.zh || "";
   $("#sentZh").hidden = !s.zh || $("#hideText").checked;
-  prefetchSpeech(s.source === "passage" ? s.text : "", 1);
+  prefetchSpeech(s.media ? "" : s.text, 1);
 }
 function playSentence() {
   const s = current();
   if (!s) return;
-  if (s.source === "video") playClip(s.media, s.start, s.end);
+  if (s.media) playClip(s.media, s.start, s.end);  // a video sentence: its original audio
   else speak(s.text, 1);
 }
-function modelSecs(s) { return s.source === "video" ? s.end - s.start : s.text.split(/\s+/).length / 2.6; }
+function modelSecs(s) { return s.media ? s.end - s.start : s.text.split(/\s+/).length / 2.6; }
+
+// Each word of the sentence against the recognised words: ok (clear), shaky (matched, but the recogniser wasn't
+// sure of it), spell (a close word), wrong, miss. The score is 70 % content — as in dictation, with a matched word the
+// recogniser was less than UNSURE about counting half — and 30 % clarity, the recogniser's certainty over the
+// sentence's words. A cloud recogniser reports no certainty; then the score is the content alone.
+const CLEAR = 0.75, UNSURE = 0.5;
+function gradeShadow(text, rec) {
+  const units = text.split(/\s+/).filter(Boolean);  // one per word time of the original audio (wt)
+  const tokens = str => dictTokens(str).flatMap(t => normalizeWord(t));
+  const a = units.flatMap((u, owner) => tokens(u).map(norm => ({ norm, owner })));
+  const said = rec.words || [];
+  let heard = said.flatMap((w, k) => tokens(w.word).map(norm => ({ norm, k })));
+  if (!heard.length) heard = tokens(rec.text || "").map(norm => ({ norm, k: -1 }));
+  const match = a.map(() => ({ s: "miss", k: -1 }));
+  const extras = [];
+  let pi = -1, pj = -1;
+  for (const [ni, nj] of [...lcsPairs(a.map(x => x.norm), heard.map(x => x.norm)), [a.length, heard.length]]) {
+    const gapA = [], gapB = [];
+    for (let i = pi + 1; i < ni; i++) gapA.push(i);
+    for (let j = pj + 1; j < nj; j++) gapB.push(j);
+    gapA.forEach((i, n) => {
+      const j = gapB[n];
+      if (j === undefined) return;
+      const close = editDistance(a[i].norm, heard[j].norm) <= Math.max(1, Math.floor(a[i].norm.length / 4));
+      match[i] = { s: close ? "spell" : "wrong", k: heard[j].k };
+    });
+    gapB.slice(gapA.length).forEach(j => extras.push(heard[j].k >= 0 ? said[heard[j].k].word.trim() : heard[j].norm));
+    if (ni < a.length) match[ni] = { s: "ok", k: heard[nj].k };
+    pi = ni; pj = nj;
+  }
+  const words = units.map((text, owner) => {
+    const parts = match.filter((_, i) => a[i].owner === owner);
+    if (!parts.length) return { text, s: "skip", k: [] };  // a dash or other mark on its own
+    const k = [...new Set(parts.map(x => x.k).filter(x => x >= 0))];
+    const ps = k.map(x => said[x].p).filter(p => p != null);
+    const p = ps.length ? Math.min(...ps) : null;
+    const kinds = new Set(parts.map(x => x.s));
+    let s = kinds.size === 1 ? [...kinds][0] : [...kinds].every(x => x === "ok" || x === "spell") ? "spell" : "wrong";
+    if (s === "ok" && p != null && p < CLEAR) s = "shaky";
+    return { text, s, p, k, heard: k.map(x => said[x].word.trim()).join(" ") };
+  });
+  const scored = words.filter(w => w.s !== "skip");
+  const credit = w => w.s === "ok" ? 1 : w.s === "shaky" ? (w.p < UNSURE ? 0.5 : 1) : w.s === "spell" ? 0.5 : 0;
+  const n = scored.length;
+  const content = n ? Math.min(1, scored.reduce((t, w) => t + credit(w), 0) / (n + extras.length * 0.5)) : 1;
+  const sure = said.some(w => w.p != null);
+  const clarity = sure && n
+    ? scored.reduce((t, w) => t + (w.s !== "wrong" && w.s !== "miss" && w.p != null ? Math.min(1, w.p / 0.85) : 0), 0) / n
+    : null;
+  const score = clarity == null ? content : 0.7 * content + 0.3 * clarity;
+  // rounded like the server stores it, so the result and the saved score show the same percentage
+  return { score: Math.round(score * 1000) / 1000, content, clarity, words, extras: [...new Set(extras)] };
+}
 
 function speakHtml(result) {
   const pct = Math.round(result.score * 100);
-  const verdict = pct >= 95 ? "非常清楚" : pct >= 80 ? "大部分读对了，看看标出来的词" : pct >= 60 ? "对照红色的词，再听一遍原句" : "先放慢跟读，一次读半句";
-  const words = result.words.map(w => w.s === "ok"
-    ? `<span class="dw ok">${esc(w.text)}</span>`
-    : `<span class="dw ${w.s}">${w.typed && w.s !== "miss" ? `<s>${esc(w.typed)}</s>` : ""}<span>${esc(w.text)}</span></span>`).join(" ");
+  const verdict = pct >= 95 ? "非常清楚" : pct >= 80 ? "大部分读对了，看看标黄的词" : pct >= 60 ? "点红色、黄色的词，对比原声再读" : "先放慢跟读，一次读半句";
+  const words = result.words.map((w, i) => w.s === "skip" ? esc(w.text)
+    : `<button type="button" class="dw ${w.s}" data-wi="${i}" title="${w.s === "shaky" ? "识别出来了，但不太确定，" : ""}点一下：先听原句里的这个词，再听你读的">${(w.s === "wrong" || w.s === "spell") && w.heard ? `<s>${esc(w.heard)}</s>` : ""}<span>${esc(w.text)}</span></button>`).join(" ");
+  const parts = result.clarity == null ? `<span class="muted">云端识别不提供把握度，只按读对的词计分</span>`
+    : `<span class="muted">读对的词 ${Math.round(result.content * 100)}% · 清晰度 ${Math.round(result.clarity * 100)}%</span>`;
   return `
-    <div class="dict-score ${pct >= 80 ? "good" : "bad"}"><b>${pct}%</b><span>${verdict}</span></div>
-    <div class="dict-words">${words}</div>
+    <div class="dict-score ${pct >= 80 ? "good" : "bad"}"><b>${pct}%</b><span>${verdict}</span>${parts}</div>
+    <div class="dict-words speak-words">${words}</div>
     ${result.extras.length ? `<div class="dict-extra">多读了：${result.extras.map(esc).join("、")}</div>` : ""}
-    <div class="dict-legend"><span class="dw spell"><span>接近</span></span><span class="dw wrong"><span>读成别的词</span></span><span class="dw miss"><span>没识别到</span></span></div>`;
+    <div class="dict-legend"><span class="dw ok"><span>清楚</span></span><span class="dw shaky"><span>勉强听出</span></span><span class="dw spell"><span>接近</span></span><span class="dw wrong"><span>读成别的词</span></span><span class="dw miss"><span>没识别到</span></span><span class="muted">点一个词：先听原声，再听你的</span></div>`;
+}
+
+// A word on its own: the original (its time in the video audio, or read aloud), then the same word in your recording.
+const mineAudio = new Audio();
+let lastGraded = null, lastRec = null, mineUrl = null;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function playRange(audio, src, start, end) {
+  return new Promise(resolve => {
+    const go = () => {
+      audio.currentTime = Math.max(0, start);
+      audio.play().catch(resolve);
+      let timer = null;
+      const finish = () => { clearTimeout(timer); audio.pause(); resolve(); };
+      // a timer for the end as well: frame callbacks slow down when the page isn't in front
+      audio.addEventListener("playing", () => { timer = setTimeout(finish, Math.max(0, end - audio.currentTime) * 1000); }, { once: true });
+      const watch = () => {
+        if (audio.paused || audio.currentTime >= end) finish();
+        else requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    };
+    if (audio.src !== src && !audio.src.endsWith(src)) {
+      audio.src = src;
+      audio.addEventListener("loadedmetadata", go, { once: true });
+      audio.load();
+    } else go();
+  });
+}
+let wordPlay = 0;
+async function playWord(i) {
+  const s = current(), w = lastGraded?.words[i];
+  if (!s || !w) return;
+  const run = ++wordPlay;
+  stopModel(); mineAudio.pause();
+  const t = s.media && Array.isArray(s.wt) ? s.wt[i] : null;
+  if (t) await playRange(model, s.media, t[0] - 0.08, t[1] + 0.08);
+  else { speak(w.text.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ""), 0.9); await wait(1000); }
+  const mine = w.k.map(k => lastRec?.words?.[k]).filter(Boolean);
+  if (run !== wordPlay || !mine.length || !mineUrl) return;
+  await wait(250);
+  if (run === wordPlay) await playRange(mineAudio, mineUrl, mine[0].start - 0.08, mine[mine.length - 1].end + 0.08);
 }
 
 let lastShadowBlob = null;
@@ -234,20 +378,27 @@ async function toggleShadow() {
   btn.innerHTML = "● 再读一遍 <kbd>空格</kbd>";
   btn.classList.remove("on");
   lastShadowBlob = blob;
+  if (mineUrl) URL.revokeObjectURL(mineUrl);
+  mineUrl = URL.createObjectURL(blob);
   $("#playMine").disabled = false;
   $("#shadowResult").innerHTML = `<p class="muted">正在识别…</p>`;
   try {
     const out = await recognize(blob);
-    const graded = gradeDictation(s.text, out.text);
+    const graded = gradeShadow(s.text, out);
+    lastGraded = graded; lastRec = out;
     const mine = out.stats.seconds ? out.stats.words / out.stats.seconds : 0;
     const theirs = s.text.split(/\s+/).length / modelSecs(s);
-    const pace = mine && s.source === "video"
+    const pace = mine && s.media  // compared with the original recording
       ? `语速：你 ${mine.toFixed(1)} 词/秒 · 原句 ${theirs.toFixed(1)} 词/秒${mine < theirs * 0.75 ? "（可以再连贯一些）" : ""}` : "";
+    const again = graded.score < 0.7 ? "这句明天会再出现，读到 85% 就过关。"
+      : s.retry && graded.score < 0.85 ? "还差一点，读到 85% 就过关。" : "";
     $("#shadowResult").innerHTML = speakHtml(graded) + `
       <p class="speak-heard"><span class="muted">识别到：</span>${esc(out.text || "（没有识别到英文）")}</p>
       ${pace ? `<p class="muted">${pace}</p>` : ""}
-      ${out.stats.unclear.length ? `<p class="muted">发音不够清楚的词：${out.stats.unclear.map(esc).join("、")}</p>` : ""}`;
-    info = { ...info, ...await api("/api/speaking/shadow", { method: "POST", body: { text: s.text, score: graded.score, source: s.source, rec: out.rec } }) };
+      ${again ? `<p class="muted speak-again">${again}</p>` : ""}`;
+    const item = { vid: s.vid, id: s.id, title: s.title, zh: s.zh, start: s.start, end: s.end, media: s.media, wt: s.wt };
+    info = { ...info, ...await api("/api/speaking/shadow", { method: "POST", body: { text: s.text, score: graded.score, source: s.source, rec: out.rec, item } }) };
+    if (s.retry && graded.score >= 0.85) { s.retry = false; toast("这句过关了，不用再重练"); showMeta(); }
     renderToday();
   } catch (e) {
     $("#shadowResult").innerHTML = `<p class="err">${esc(e.message)}</p>`;
@@ -374,7 +525,7 @@ function renderAnswer() {
     ${statsHtml(a.stats)}
     <div class="speak-actions">
       <button type="button" class="btn primary" id="getFeedback"${enough ? "" : " disabled"}>${info.hasApi ? "AI 评分和修改建议" : "本地语法检查"}</button>
-      ${info.hasApi ? "" : `<span class="muted">按雅思四项标准评分需要先<a href="/settings/services#translation">配置 API</a>。</span>`}
+      ${info.hasApi ? "" : `<span class="muted">按雅思四项标准评分需要先<button type="button" class="linkbtn" data-api-setup>配置 API</button>。</span>`}
       ${question.part === 2 ? `<button type="button" class="btn" id="toPart3">接着练这个话题的 Part 3</button>` : ""}
     </div>
     <div id="feedback"></div>`;
@@ -407,7 +558,7 @@ function feedbackHtml(r, transcript = "") {
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const local = r.grammar ? grammarHtml(transcript, r.grammar, r.range, {
     title: r.local ? "本地语法检查" : "本地语法检查（AI 没提到的）", skip: quoteMarks(transcript, r.corrections || []) })
-    + (r.grammar.length ? `<p><a class="btn" href="/mistakes#grammar">去错句本练习改这些句子</a></p>` : "") : "";
+    + (r.grammar.length ? `<p><a class="btn" href="/mistakes#grammar">去错题本练习改这些句子</a></p>` : "") : "";
   if (r.local) return `<p class="muted">没有配置 API，所以只做了本地语法检查，不估分。识别出的文字本身可能有误，标出的地方请对照录音判断。</p>${local}`;
   return `
     <div class="band-head"><b>${band(r.overall)}</b><span>估计总分</span></div>
@@ -429,12 +580,13 @@ function bindSample(root) {
 
 // ---------------------------------------------------------------- history and tabs
 function renderToday() {
-  $("#today").innerHTML = info.shadowCount ? `今天跟读 <b>${info.shadowToday}</b> 句${info.shadowAverage != null ? ` · 最近平均 <b>${Math.round(info.shadowAverage * 100)}%</b>` : ""}` : "";
+  $("#today").innerHTML = info.shadowCount ? `今天跟读 <b>${info.shadowToday}</b> 句${info.shadowAverage != null ? ` · 最近平均 <b>${Math.round(info.shadowAverage * 100)}%</b>` : ""}${info.retryDue ? ` · 待重练 <b>${info.retryDue}</b> 句` : ""}` : "";
 }
 function renderHistory() {
   $("#shadowStats").innerHTML = `
     <div><b>${info.shadowCount}</b><span>跟读过的句子</span></div>
     <div><b>${info.shadowAverage != null ? Math.round(info.shadowAverage * 100) + "%" : "–"}</b><span>最近 50 句平均</span></div>
+    <div><b>${info.retryAll || 0}</b><span>还没过关的句子</span></div>
     <div><b>${info.tests.length}</b><span>评过分的模考回答</span></div>`;
   $("#testCount").textContent = info.tests.length ? `${info.tests.length} 次` : "";
   $("#testHistory").innerHTML = info.tests.length ? info.tests.map((t, i) => `
@@ -458,6 +610,18 @@ function showTab(id) {
 }
 
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+// 取消收藏: the sentence leaves 句子收藏 (the ☆ in the player and in articles can save it again)
+$("#unsave").addEventListener("click", async () => {
+  const s = current();
+  if (!s || s.source !== "saved") return;
+  try { await api(`/api/sentences/${encodeURIComponent(s.id)}`, { method: "DELETE" }); }
+  catch (error) { return toast(error.message); }
+  sentences.splice(sentIndex, 1);
+  info.savedSentences = Math.max(0, (info.savedSentences || 1) - 1);
+  if (sentIndex >= sentences.length) sentIndex = 0;
+  toast("已取消收藏");
+  if (sentences.length) showSentence(); else loadSentences();
+});
 $("#sourceTabs").addEventListener("click", e => {
   const b = e.target.closest("[data-source]");
   if (!b || b.disabled) return;
@@ -469,6 +633,8 @@ $("#partTabs").addEventListener("click", e => {
   stopRecording(); clearInterval(prepTimer); prepTimer = null;
   part = Number(b.dataset.part); renderPartTabs(); newQuestion();
 });
+$("#levelPick").addEventListener("change", () => { stopRecording(); loadSentences($("#levelPick").value); });
+$("#shadowResult").addEventListener("click", e => { const b = e.target.closest("[data-wi]"); if (b) playWord(Number(b.dataset.wi)); });
 $("#hideText").addEventListener("change", () => { setPref("speakingHide", $("#hideText").checked ? "1" : "0"); showSentence(); });
 $("#sentText").addEventListener("click", () => $("#sentText").classList.remove("blurred"));
 $("#playModel").addEventListener("click", playSentence);
@@ -511,7 +677,8 @@ document.addEventListener("keydown", e => {
     $$(".speak-rec").forEach(b => { b.disabled = true; });
   }
   source = pref("speakingSource", info.videoSentences ? "video" : "passage");
-  if (!info.videoSentences) source = "passage";
+  if (!info.videoSentences && source === "video") source = "passage";
+  if (location.hash === "#saved") source = "saved";  // from the old 句子收藏 page, or a link to the saved sentences
   $("#hideText").checked = pref("speakingHide", "0") === "1";
   renderSourceTabs(); renderPartTabs(); renderToday();
   showTab(["shadow", "test", "history"].includes(pref("speakingTab", "shadow")) ? pref("speakingTab", "shadow") : "shadow");

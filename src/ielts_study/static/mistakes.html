@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>错句本</title>
+<title>错题本</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -12,14 +12,21 @@
   <main class="wrap vocab-wrap">
     <header class="hero page-heading">
       <div>
-        <h1>错句本</h1>
-        <p>听写低于 90% 的句子都在这里，可以直接在这一页重练，到 90% 以上会自动移出。删除视频后，错句和原声会保留。作文和口语里查出语法错误的句子也会放进来，按复习计划练习改错。阅读练习做错的题也在这里，回到文章重做答对后会移出。</p>
+        <h1>错题本</h1>
+        <p>听写没过 90% 的句子、作文和口语里查出的语法错句、阅读题做错的题都在这里。重练到 90% 以上、改对或答对后会自动移出。</p>
       </div>
       <label class="btn mistakes-cover"><input type="checkbox" id="cover"> 遮住原文</label>
     </header>
+    <div class="mistake-tabs" id="mistakeTabs" role="tablist" aria-label="错题类型">
+      <button type="button" role="tab" data-tab="all">全部错题 <b id="countAll">0</b></button>
+      <button type="button" role="tab" data-tab="dictation">听写 <b id="countDictation">0</b></button>
+      <button type="button" role="tab" data-tab="grammar">语法改错 <b id="countGrammar">0</b></button>
+      <button type="button" role="tab" data-tab="reading">阅读 <b id="countReading">0</b></button>
+    </div>
     <section id="grammar" class="mistake-group" hidden></section>
     <section id="readingQuiz" class="mistake-group" hidden></section>
     <div id="groups"></div>
+    <div class="empty mistake-empty" id="tabEmpty" hidden></div>
   </main>
 </div>
 <script src="/static/common.js"></script>
@@ -63,6 +70,7 @@ function itemHtml(m) {
             <button class="iconbtn" data-play="${k}" title="${m.clip ? "播放原声" : "朗读"}">🔊</button>
             <button class="iconbtn" data-drill="${k}">✎ 重练这句</button>
             ${m.deleted ? "" : `<a class="iconbtn" href="/player/${encodeURIComponent(m.videoId)}?t=${m.start}" title="在视频里看上下文">▶ 视频</a>`}
+            <button class="iconbtn mistake-del" data-del-dictation="${k}" title="从错题本删除这句（听写记录保留）">删除</button>
           </div>
           ${m.typed ? `<div class="sent mistake-typed">你写的：${esc(m.typed)}</div>` : ""}
           <div class="mistake-drill" hidden>
@@ -82,7 +90,8 @@ function itemHtml(m) {
 
 function render() {
   if (!items.length) {
-    $("#groups").innerHTML = `<div class="empty" style="margin-top:28px">还没有错句。在播放器里点「✎ 听写」开始练习。</div>`;
+    $("#groups").innerHTML = "";
+    applyTab();
     return;
   }
   const groups = new Map();
@@ -131,7 +140,7 @@ async function check(article) {
   const result = gradeDictation(m.text, typed);
   article.classList.add("checked");
   const passed = result.score >= DICT_PASS;
-  $(".dict-result", article).innerHTML = gradeHtml(result, passed ? "已移出错句本" : "Enter 再练一次");
+  $(".dict-result", article).innerHTML = gradeHtml(result, passed ? "已移出错题本" : "Enter 再练一次");
   try {
     const r = await api(`/api/dictation/${encodeURIComponent(m.videoId)}`, { method: "POST", body: { i: m.i, score: result.score, typed } });
     Object.assign(m, { score: r.score, best: r.best, tries: r.tries, typed });
@@ -161,7 +170,7 @@ function grammarCardHtml(c) {
 }
 function renderGrammar() {
   const box = $("#grammar");
-  box.hidden = !grammarTotal;
+  applyTab();
   if (!grammarTotal) return;
   box.innerHTML = `<div class="section-h"><h2>语法改错</h2><span class="muted">今天要练 ${grammarCards.length} 句 · 一共 ${grammarTotal} 句</span></div>
     <p class="muted">把句子改对再点检查。改对的句子会隔几天再出现，改错的 10 分钟后再来。</p>
@@ -182,22 +191,21 @@ $("#grammar").addEventListener("click", async e => {
         : `<p class="bad-text">还不对${r.left.length ? `，这里还有问题：${r.left.map(esc).join("、")}` : ""}。参考改法：</p><p><b>${esc(r.corrected)}</b></p>
            <div class="fix-list">${c.fixes.map(f => fixHtml(f, "")).join("")}</div>`;
     } catch (err) { out.innerHTML = `<p class="err">${esc(err.message)}</p>`; }
-  } else if (e.target.closest("[data-gdel]") && await confirmDialog("从错句本删除这句吗？", { ok: "删除", danger: true })) {
+  } else if (e.target.closest("[data-gdel]") && await confirmDialog("从错题本删除这句吗？", { ok: "删除", danger: true })) {
     await api(`/api/grammar/${encodeURIComponent(c.id)}`, { method: "DELETE" });
     grammarCards = grammarCards.filter(x => x.id !== c.id); grammarTotal -= 1;
     renderGrammar();
   }
 });
-api("/api/grammar").then(g => {
-  grammarCards = g.due; grammarTotal = g.total; renderGrammar();
-  if (location.hash === "#grammar" && grammarTotal) $("#grammar").scrollIntoView();
-}).catch(() => {});
+api("/api/grammar").then(g => { grammarCards = g.due; grammarTotal = g.total; renderGrammar(); }).catch(() => {});
 
 // ---------------------------------------------------------------- reading: questions answered wrongly
 const QUIZ_TYPE = { tfng: "判断题", headings: "段落标题", matching: "段落信息", completion: "填空题", choice: "选择题" };
+let readingTotal = 0;
 function renderReadingQuiz(list) {
   const box = $("#readingQuiz");
-  box.hidden = !list.length;
+  readingTotal = list.length;
+  applyTab();
   if (!list.length) return;
   const byArticle = new Map();
   for (const m of list) (byArticle.get(m.articleId) || byArticle.set(m.articleId, []).get(m.articleId)).push(m);
@@ -205,17 +213,68 @@ function renderReadingQuiz(list) {
     <div class="vlist">${[...byArticle.values()].map(ms => `<article class="grammar-card">
       <div class="ops"><b>${esc(ms[0].title)}</b><a class="btn" href="/reading/${encodeURIComponent(ms[0].articleId)}#quiz">去重做</a></div>
       ${ms.map(m => `<div class="reading-miss">
-        <span class="badge">${QUIZ_TYPE[m.type] || ""} · 问题 ${m.n}</span>
+        <span class="reading-miss-top"><span class="badge">${QUIZ_TYPE[m.type] || ""} · 问题 ${m.n}</span>
+          <button type="button" class="iconbtn mistake-del" data-del-reading="${esc(m.articleId)}/${m.n}" title="从错题本删除这道题">删除</button></span>
         <span>${m.type === "headings" ? `段落 ${String.fromCharCode(65 + m.p)} 的标题` : esc(m.question)}</span>
         <span class="muted">你的答案：${esc(m.given || "（没答）")} · 正确答案：<b>${esc(m.answer)}</b></span>
         ${m.sentence ? `<span class="answer muted">原文：${esc(m.sentence)}</span>` : ""}
       </div>`).join("")}
     </article>`).join("")}</div>`;
 }
-api("/api/reading/mistakes").then(list => {
-  renderReadingQuiz(list);
-  if (location.hash === "#reading" && list.length) $("#readingQuiz").scrollIntoView();
-}).catch(() => {});
+api("/api/reading/mistakes").then(renderReadingQuiz).catch(() => {});
+
+// 删除: dictation and reading mistakes leave 错题本 (the records stay); a new failed try brings them back
+document.addEventListener("click", async e => {
+  const d = e.target.closest("[data-del-dictation]"), r = e.target.closest("[data-del-reading]");
+  if (!d && !r) return;
+  e.stopPropagation();
+  try {
+    if (d) {
+      const m = byKey(d.dataset.delDictation);
+      await api(`/api/mistakes/dictation/${encodeURIComponent(m.videoId)}/${m.i}`, { method: "DELETE" });
+      items = items.filter(x => x !== m);
+      render();
+    } else {
+      const [aid, n] = r.dataset.delReading.split("/");
+      await api(`/api/mistakes/reading/${encodeURIComponent(aid)}/${n}`, { method: "DELETE" });
+      renderReadingQuiz(await api("/api/reading/mistakes"));
+    }
+    applyTab();
+    refreshSidebar();
+    toast("已从错题本删除");
+  } catch (error) { toast(error.message); }
+}, true);
+
+// ---------------------------------------------------------------- tabs: 全部 / 听写 / 语法改错 / 阅读 (#dictation, #grammar, #reading)
+const TAB_EMPTY = {
+  all: "错题本是空的。听写没过的句子、作文和口语里的语法错句、阅读题做错的题都会出现在这里。",
+  dictation: "还没有听写错句。在播放器里点「✎ 听写」开始练习。",
+  grammar: "还没有语法错句。提交作文或口语模考后，查出语法错误的句子会放进来。",
+  reading: "阅读题都答对了，或者还没做过。在文章精读里打开一篇文章，做文章下面的阅读练习。",
+};
+let tab = ({ "#dictation": "dictation", "#grammar": "grammar", "#reading": "reading" })[location.hash] || "all";
+function applyTab() {
+  const counts = { dictation: items.length, grammar: grammarTotal, reading: readingTotal };
+  counts.all = counts.dictation + counts.grammar + counts.reading;
+  for (const [key, id] of [["all", "countAll"], ["dictation", "countDictation"], ["grammar", "countGrammar"], ["reading", "countReading"]]) {
+    $(`#${id}`).textContent = counts[key];
+  }
+  $$("#mistakeTabs [data-tab]").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === tab); b.classList.toggle("on", b.dataset.tab === tab); });
+  const show = kind => tab === "all" || tab === kind;
+  $("#groups").hidden = !show("dictation") || !items.length;
+  $("#grammar").hidden = !show("grammar") || !grammarTotal;
+  $("#readingQuiz").hidden = !show("reading") || !readingTotal;
+  $("#tabEmpty").hidden = counts[tab] > 0;
+  $("#tabEmpty").textContent = TAB_EMPTY[tab];
+}
+$("#mistakeTabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  tab = b.dataset.tab;
+  history.replaceState(null, "", tab === "all" ? location.pathname : `#${tab}`);
+  applyTab();
+});
+applyTab();
 
 $("#cover").addEventListener("change", e => document.body.classList.toggle("cover-answers", e.target.checked));
 document.addEventListener("click", e => {
@@ -243,7 +302,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowUp") { e.preventDefault(); play(byKey(input.closest(".mistake").dataset.k)); }
   if (e.key === "Escape") closeDrill(input.closest(".mistake"));
 });
-api("/api/mistakes").then(list => { items = list; render(); }).catch(e => { $("#groups").innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+api("/api/mistakes").then(list => { items = list; render(); applyTab(); }).catch(e => { $("#groups").innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 </script>
 </body>
 </html>

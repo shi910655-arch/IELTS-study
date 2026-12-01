@@ -270,3 +270,14 @@ def test_question_writing_is_counted_on_its_own_in_usage():
     from ielts_study import usage
 
     assert "questions" in usage.PURPOSES
+
+
+def test_a_deleted_reading_mistake_leaves_the_notebook(articles):
+    data = built_in(articles)
+    quiz.save_attempt(data["id"], quiz.mark(data, {}))
+    before = quiz.mistakes()
+    assert quiz.dismiss(data["id"], before[0]["n"])
+    assert len(quiz.mistakes()) == len(before) - 1
+    assert not quiz.dismiss(data["id"], 999) and not quiz.dismiss("../x", 1)
+    quiz.save_attempt(data["id"], quiz.mark(data, {}))  # a new attempt starts afresh
+    assert len(quiz.mistakes()) == len(before)
