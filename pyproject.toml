@@ -30,6 +30,11 @@ ielts-study = "ielts_study:main"
 requires = ["uv_build>=0.12.17,<0.13.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+# argostranslate pins stanza==1.10.1, which can run code from a crafted model file (CVE-2026-54499, fixed in
+# 1.12.2). The app never loads stanza (translate.py runs Argos models with CTranslate2), but don't install it.
+override-dependencies = ["stanza>=1.12.2"]
+
 [tool.uv.sources]
 en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 
